@@ -31,6 +31,10 @@ Each group is a milestone. When a group is done and `npm run check` passes, comm
 
 - [x] 4b.3 Add official credits, GenEd areas and missing undergrad courses (`scripts/collect/courses.ts`); show GenEd tags, area coverage and per-term credit checks. Verify catalog tests and e2e screenshots
 
+## 4c. Saved roadmaps (requested 2026-11-28)
+
+- [x] 4c.1 Save each roadmap in localStorage with its chat; list, open, rename and delete saved roadmaps; remove a class from the plan. Verify `web/roadmap.test.tsx` and the reload step in `npm run e2e`
+
 ## 5. Campus opportunities data
 
 - [ ] 5.1 Write `scripts/collect/clubs.ts` (beINvolved) and `scripts/collect/events.ts` (IU events, upcoming only). Commit their JSON. Verify every entry has a `url` and a `collectedAt`

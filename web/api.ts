@@ -1,7 +1,7 @@
 import type { z } from "zod";
 import {
-  ChatResponseSchema, ErrorResponseSchema, ProfileSchema, RoadmapResponseSchema,
-  type ChatRequest, type ChatResponse, type Profile, type RoadmapRequest, type RoadmapResponse,
+  ChatResponseSchema, ErrorResponseSchema, ProfileSchema, RoadmapResponseSchema, SavedRoadmapSchema,
+  type ChatRequest, type ChatResponse, type Profile, type RoadmapRequest, type RoadmapResponse, type SavedRoadmap,
 } from "../shared/schemas.ts";
 
 async function call<T>(path: string, body: unknown, schema: z.ZodType<T>): Promise<T> {
@@ -36,3 +36,29 @@ export function getSavedProfile(): Profile | null {
 }
 
 export const saveProfile = (p: Profile): void => localStorage.setItem(KEY, JSON.stringify(p));
+
+const ROADMAPS = "crimsonpath_roadmaps_v1";
+const MAX_SAVED = 20; // ponytail: localStorage holds ~5MB; a roadmap is ~10KB, so 20 stays far under it
+
+// Newest first. Unreadable entries are skipped rather than wiping the rest.
+export function listSavedRoadmaps(): SavedRoadmap[] {
+  try {
+    const raw: unknown = JSON.parse(localStorage.getItem(ROADMAPS) ?? "[]");
+    return Array.isArray(raw) ? raw.flatMap((r) => { const p = SavedRoadmapSchema.safeParse(r); return p.success ? [p.data] : []; }) : [];
+  } catch {
+    return []; // corrupt JSON: no saved roadmaps, the next save rewrites the list
+  }
+}
+
+// Creates or replaces a saved roadmap by id, moves it to the top and returns the new list.
+export function updateSavedRoadmap(r: SavedRoadmap): SavedRoadmap[] {
+  const list = [r, ...listSavedRoadmaps().filter((x) => x.id !== r.id)].slice(0, MAX_SAVED);
+  localStorage.setItem(ROADMAPS, JSON.stringify(list));
+  return list;
+}
+
+export function deleteSavedRoadmap(id: string): SavedRoadmap[] {
+  const list = listSavedRoadmaps().filter((x) => x.id !== id);
+  localStorage.setItem(ROADMAPS, JSON.stringify(list));
+  return list;
+}

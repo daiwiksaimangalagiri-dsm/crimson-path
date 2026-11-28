@@ -9,7 +9,7 @@ const plan = PlanSchema.parse({ profile_summary: "Tailored.", suggestions: ["Tak
   { term: "Spring 2027", items: [{ type: "class", origin: "counselor", name: "X", code: "INFO-I 201", deadline: "Before Spring 2027 classes begin (Jan 11, 2027)", reason: "r", fit: "", credits: "4", offered: "" }] }] });
 const json = (status: number, body: unknown) => Promise.resolve(new Response(JSON.stringify(body), { status }));
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); localStorage.clear(); });
 
 async function build(fetchMock: ReturnType<typeof vi.fn>) {
   vi.stubGlobal("fetch", fetchMock);
@@ -51,6 +51,28 @@ describe("roadmap", () => {
     expect(await screen.findByText("Too many requests right now. Wait a minute and try again.")).toBeTruthy();
     expect(chatCalls).toBe(1);
     expect(screen.queryByText("Why these classes?", { selector: "li" })).toBeNull();
+  });
+
+  it("saves the roadmap, reopens it after a reload, and keeps edits", async () => {
+    await build(vi.fn(() => json(200, { plan, detected: [] })));
+    await screen.findByText("Tailored.");
+    expect(screen.getByRole("button", { name: /^Informatics roadmap/ })).toBeTruthy(); // listed under Saved roadmaps
+
+    fireEvent.change(screen.getByRole("textbox", { name: "Roadmap name" }), { target: { value: "My UX plan" } });
+    fireEvent.click(screen.getByRole("button", { name: "Remove INFO-I 201 from this plan" }));
+    cleanup();
+
+    const f = vi.fn();
+    vi.stubGlobal("fetch", f);
+    render(<Planner profile={profile} onRetake={vi.fn()} onEditTaken={vi.fn()} />);
+    expect(screen.getByText("Tailored.")).toBeTruthy();
+    expect(screen.getByRole("textbox", { name: "Roadmap name" })).toHaveProperty("value", "My UX plan");
+    expect(screen.queryByText("INFO-I 201", { selector: ".code" })).toBeNull();
+    expect(f).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete My UX plan" }));
+    expect(screen.getByText(/Your roadmap will appear here/)).toBeTruthy();
+    expect(localStorage.getItem("crimsonpath_roadmaps_v1")).toBe("[]");
   });
 
   it("counts days to the next dated deadline", () => {

@@ -80,6 +80,12 @@ test("quiz, classes taken, build, chat change", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await shot(page, "5-dark");
 
+  // The roadmap, its chat change and its new name survive a reload.
+  await page.getByRole("textbox", { name: "Roadmap name" }).fill("UX plan with a lighter fall");
   await page.reload();
-  await expect(page.getByRole("button", { name: "Build my roadmap" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Roadmap name" })).toHaveValue("UX plan with a lighter fall");
+  await expect(page.getByRole("heading", { name: "Spring 2028" })).toBeVisible();
+  await expect(page.getByText("Moved statistics to Spring 2028")).toBeVisible();
+  await page.emulateMedia({ colorScheme: "light" });
+  await shot(page, "6-saved");
 });

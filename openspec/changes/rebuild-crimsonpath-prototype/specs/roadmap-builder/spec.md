@@ -106,3 +106,26 @@ The system SHALL show a specific message when a build fails, and SHALL re-enable
 #### Scenario: Unusable answer
 - **WHEN** the AI's answer doesn't match the roadmap shape
 - **THEN** the system shows "CrimsonPath couldn't read the AI's answer. Try building again."
+
+### Requirement: Roadmaps are saved and can be reopened and changed
+The system SHALL save every built roadmap in the student's browser, with its name, plan, input text and chat, and SHALL save each later change (chat change, removed class, rename) as it happens. The roadmap screen SHALL list saved roadmaps, newest first, so the student can open, keep changing or delete any of them. On return, the most recently saved roadmap SHALL open without a new build.
+
+#### Scenario: Return to a saved roadmap
+- **WHEN** the student builds a roadmap, renames it, removes a class and reloads the page
+- **THEN** the roadmap opens with the new name and without the removed class, and no build request is sent
+
+#### Scenario: Chat changes are kept
+- **WHEN** a chat reply changes the plan and the student reloads the page
+- **THEN** the changed plan and the chat messages are shown
+
+#### Scenario: Building again keeps earlier roadmaps
+- **WHEN** the student builds a second roadmap
+- **THEN** both appear under Saved roadmaps and the new one is open
+
+#### Scenario: Delete a saved roadmap
+- **WHEN** the student deletes the open roadmap
+- **THEN** it leaves the list and the next saved roadmap opens, or the empty state shows when none are left
+
+#### Scenario: Saved data is unreadable
+- **WHEN** the saved roadmaps in the browser can't be parsed
+- **THEN** unreadable entries are skipped and the roadmap screen still loads

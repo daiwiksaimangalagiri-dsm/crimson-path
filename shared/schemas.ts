@@ -98,6 +98,19 @@ export const ChatRequestSchema = z.object({
 });
 export type ChatRequest = z.infer<typeof ChatRequestSchema>;
 
+// A roadmap kept in the browser so the student can come back and keep changing it.
+export const SavedRoadmapSchema = z.object({
+  id: z.string(),
+  name: z.string().max(80),
+  savedAt: z.string(),
+  mode: ModeSchema,
+  text: z.string(),
+  detected: z.array(DetectedSchema),
+  plan: PlanSchema,
+  chat: z.array(ChatMessageSchema).catch([]),
+});
+export type SavedRoadmap = z.infer<typeof SavedRoadmapSchema>;
+
 export const RoadmapResponseSchema = z.object({ plan: PlanSchema, detected: z.array(DetectedSchema) });
 export type RoadmapResponse = z.infer<typeof RoadmapResponseSchema>;
 

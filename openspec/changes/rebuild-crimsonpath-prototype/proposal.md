@@ -12,6 +12,7 @@ CrimsonPath exists today only as a single 870-line HTML page published on claude
 - Move every rule that guards against wrong courses (verify against the catalog, drop taken classes, flag codes that aren't in the file, send any club, event or internship not in an opportunity file to "Ask your advisor") to the backend, so it runs on whatever the model returns.
 - Ship an IU Bloomington undergraduate catalog as the only course source: the original 3,407-course paste kept whole, plus 3,194 courses from IU's public course API, with official credits on every course and 2026–27 GenEd areas on the 956 courses approved for one. Ship IU Bloomington's majors and minors lists. Scripts in `scripts/collect/` rebuild all of it.
 - Show credits and GenEd areas on the roadmap: per-class tags, per-semester credits against the student's load, GenEd coverage from taken and planned classes, and progress toward 120 credits and the graduation term.
+- Save every roadmap in the browser so the student can come back, rename it, remove classes, keep changing it through the chat, or start another; the roadmap screen lists saved roadmaps.
 - Redesign the screens around the roadmap as a path through semesters, with dark mode, keyboard access and phone layouts.
 - Collect IU clubs and events from public sources and internships from Handshake exports, so the roadmap can recommend them instead of always deferring to the advisor.
 - Add a one-page export: Download PDF, and Save to Google Drive once a Google client ID is configured.

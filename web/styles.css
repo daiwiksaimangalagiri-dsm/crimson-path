@@ -261,3 +261,18 @@ input:focus, textarea:focus { border-color: var(--crimson); outline: none; box-s
 .gened li.has { border-style: solid; border-color: var(--ink); color: var(--ink); }
 .gened li b { font-size: 13.5px; color: var(--ink); }
 .load.over { color: var(--crimson); font-weight: 600; }
+
+/* Saved roadmaps */
+.saved { display: grid; gap: 8px; }
+.saved h2 { font-size: 16px; }
+.saved ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.saved li { display: flex; align-items: center; gap: 8px; border: 1.5px solid var(--line); border-radius: var(--r); padding: 4px 10px 4px 4px; background: var(--card); }
+.saved li[aria-current] { border-color: var(--crimson); box-shadow: inset 3px 0 0 var(--crimson); }
+.saved .open { flex: 1; min-width: 0; text-align: left; background: none; border: 0; padding: 8px; cursor: pointer; font-weight: 600; font-size: 14px; min-height: 44px; overflow-wrap: anywhere; }
+.saved .open small { display: block; font-weight: 400; color: var(--slate); font-size: 12.5px; }
+.saved p { margin: 0; }
+.title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.title input { flex: 1 1 260px; width: auto; font-size: 20px; font-weight: 700; padding: 6px 10px; margin-left: -10px; border-color: transparent; background: transparent; }
+.title input:hover { border-color: var(--line); }
+.class .link { margin: 0 12px 8px; font-size: 13.5px; }
+@media print { .title .muted, .class .link { display: none; } .title input { border: 0; padding: 0; margin: 0; } }

@@ -2,8 +2,8 @@ import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 
 import termRows from "../shared/data/terms.json" with { type: "json" };
 import { catalog, firstNum, GENED_AREAS, genedOf, norm } from "../shared/catalog.ts";
 import { upcomingTerms } from "../shared/programs.ts";
-import type { ChatMessage, Detected, Mode, Plan, Profile } from "../shared/schemas.ts";
-import { createChatReply, createRoadmap } from "./api.ts";
+import type { ChatMessage, Mode, Plan, Profile, SavedRoadmap } from "../shared/schemas.ts";
+import { createChatReply, createRoadmap, deleteSavedRoadmap, listSavedRoadmaps, updateSavedRoadmap } from "./api.ts";
 
 const SAMPLE_NOTES = `Career coach meeting, Nov 20
 - Student is an Informatics major interested in UX design and user research.
@@ -17,7 +17,8 @@ const SAMPLE_INTERESTS = "I love sports and numbers. I'd like to work in sports 
 const QUICK = ["Make it lighter", "Swap in an easier class", "Add a class for my interests", "Why these classes?"];
 const TERM_SHORT = new Map(termRows.map((t) => [t.term, t.short]));
 
-type Built = { plan: Plan; detected: Detected[]; mode: Mode; text: string };
+type Built = SavedRoadmap;
+const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 
 export function nextDeadline(plan: Plan, now: Date): { days: number; label: string } | null {
   let best: { d: Date; label: string } | null = null;
@@ -50,11 +51,12 @@ export function genedCoverage(plan: Plan, profile: Profile) {
 }
 
 export function Planner({ profile, onRetake, onEditTaken }: { profile: Profile; onRetake: () => void; onEditTaken: () => void }) {
-  const [mode, setMode] = useState<Mode>("notes");
-  const [texts, setTexts] = useState<Record<Mode, string>>({ notes: "", interests: "" });
+  const [saved, setSaved] = useState<Built[]>(listSavedRoadmaps);
+  const [built, setBuilt] = useState<Built | null>(() => saved[0] ?? null);
+  const [mode, setMode] = useState<Mode>(built?.mode ?? "notes");
+  const [texts, setTexts] = useState<Record<Mode, string>>({ notes: "", interests: "", ...(built && { [built.mode]: built.text }) });
   const [building, setBuilding] = useState(false);
   const [error, setError] = useState("");
-  const [built, setBuilt] = useState<Built | null>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const text = texts[mode];
 
@@ -65,12 +67,31 @@ export function Planner({ profile, onRetake, onEditTaken }: { profile: Profile; 
     setError("");
     try {
       const r = await createRoadmap({ mode, text, profile });
-      setBuilt({ ...r, mode, text });
+      const now = new Date().toISOString();
+      keep({ ...r, mode, text, id: crypto.randomUUID(), name: `${profile.major} roadmap, ${day(now)}`, savedAt: now, chat: [] });
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       setBuilding(false);
     }
+  };
+
+  // Every change to the open roadmap is saved in this browser right away.
+  const keep = (r: Built) => {
+    const next = { ...r, savedAt: new Date().toISOString() };
+    setBuilt(next);
+    setSaved(updateSavedRoadmap(next));
+  };
+  const open = (r: Built) => {
+    setBuilt(r);
+    setMode(r.mode);
+    setTexts((t) => ({ ...t, [r.mode]: r.text }));
+    setError("");
+  };
+  const remove = (id: string) => {
+    const list = deleteSavedRoadmap(id);
+    setSaved(list);
+    if (built?.id === id) setBuilt(list[0] ?? null);
   };
 
   const chips = [profile.year, profile.major + (profile.minor ? ` + ${profile.minor} minor` : ""), `Graduating ${profile.gradTerm}`, ...profile.interests, profile.goal, profile.credits, `Math and coding: ${profile.math.toLowerCase()}`];
@@ -113,6 +134,19 @@ export function Planner({ profile, onRetake, onEditTaken }: { profile: Profile; 
           </div>
         </form>
 
+        {saved.length > 0 && (
+          <section className="saved" aria-label="Saved roadmaps">
+            <h2>Saved roadmaps</h2>
+            <ul>{saved.map((r) => (
+              <li key={r.id} aria-current={r.id === built?.id ? "true" : undefined}>
+                <button type="button" className="open" onClick={() => open(r)}>{r.name || "Untitled roadmap"}<small>Saved {day(r.savedAt)}</small></button>
+                <button type="button" className="link" aria-label={`Delete ${r.name || "Untitled roadmap"}`} onClick={() => remove(r.id)}>Delete</button>
+              </li>
+            ))}</ul>
+            <p className="muted small">Saved in this browser. Building again adds a new roadmap and keeps these.</p>
+          </section>
+        )}
+
         <dl className="sources">
           <dt>Classes</dt><dd className="on">{catalog.courses.length.toLocaleString()} undergrad courses, with credits and GenEd areas</dd>
           <dt>Clubs</dt><dd>not loaded</dd>
@@ -130,7 +164,7 @@ export function Planner({ profile, onRetake, onEditTaken }: { profile: Profile; 
             <p>Your roadmap will appear here, one semester at a time.</p>
           </div>
         )}
-        {!building && built && <Roadmap built={built} profile={profile} onPlan={(plan) => setBuilt({ ...built, plan })} />}
+        {!building && built && <Roadmap key={built.id} built={built} profile={profile} onChange={keep} />}
       </section>
     </main>
   );
@@ -145,8 +179,13 @@ function PathGlyph() {
   );
 }
 
-function Roadmap({ built, profile, onPlan }: { built: Built; profile: Profile; onPlan: (p: Plan) => void }) {
+function Roadmap({ built, profile, onChange }: { built: Built; profile: Profile; onChange: (r: Built) => void }) {
   const { plan, mode } = built;
+  const onPlan = (p: Plan) => onChange({ ...built, plan: p });
+  const drop = (term: string, code: string, name: string) => onPlan({
+    ...plan,
+    semesters: plan.semesters.map((t) => t.term !== term ? t : { ...t, items: t.items.filter((i) => i.code !== code || i.name !== name) }).filter((t) => t.items.length > 0),
+  });
   const all = plan.semesters.flatMap((t) => t.items);
   const nC = all.filter((i) => i.origin === "counselor").length;
   const nd = nextDeadline(plan, new Date());
@@ -156,6 +195,10 @@ function Roadmap({ built, profile, onPlan }: { built: Built; profile: Profile; o
 
   return (
     <article className="roadmap">
+      <div className="title">
+        <input aria-label="Roadmap name" value={built.name} maxLength={80} placeholder="Name this roadmap" onChange={(e) => onChange({ ...built, name: e.target.value })} />
+        <span className="muted small">Saved {new Date(built.savedAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span>
+      </div>
       {plan.profile_summary && <p className="summary">{plan.profile_summary}</p>}
       <div className="grad" aria-label={`${prog.taken} credits taken and ${prog.planned} planned, of ${DEGREE_CREDITS}`}>
         <div className="grad-bar" aria-hidden="true"><i className="taken" style={{ width: pct(prog.taken) }} /><i className="planned" style={{ width: pct(prog.planned) }} /></div>
@@ -216,6 +259,7 @@ function Roadmap({ built, profile, onPlan }: { built: Built; profile: Profile; o
                           <p><b>Why</b> {it.reason}</p>
                           {it.origin === "suggested" && it.fit && <p><b>Fits you</b> {it.fit}</p>}
                           {!it.offered && <p className="muted">Confirm the term in iGPS.</p>}
+                          <button type="button" className="link" aria-label={`Remove ${it.code} from this plan`} onClick={() => drop(t.term, it.code, it.name)}>Remove from plan</button>
                         </details>
                       </li>
                     ))}</ul>
@@ -238,15 +282,15 @@ function Roadmap({ built, profile, onPlan }: { built: Built; profile: Profile; o
           <ul className="advisor">{plan.ask_advisor.map((a) => <li key={a.need + a.why}><b>{a.need}</b> {a.why}</li>)}</ul>
         </section>
       )}
-      <Chat built={built} profile={profile} onPlan={onPlan} />
+      <Chat built={built} profile={profile} onReply={(chat, p) => onChange({ ...built, chat, plan: p ?? plan })} />
     </article>
   );
 }
 
 type Line = ChatMessage & { kind?: "wait" | "bad" };
 
-function Chat({ built, profile, onPlan }: { built: Built; profile: Profile; onPlan: (p: Plan) => void }) {
-  const [lines, setLines] = useState<Line[]>([]);
+function Chat({ built, profile, onReply }: { built: Built; profile: Profile; onReply: (chat: ChatMessage[], plan: Plan | null) => void }) {
+  const [lines, setLines] = useState<Line[]>(built.chat);
   const [draft, setDraft] = useState("");
   const pending = useRef(false);
   const list = useRef<HTMLOListElement>(null);
@@ -261,8 +305,9 @@ function Chat({ built, profile, onPlan }: { built: Built; profile: Profile; onPl
     setLines((l) => [...l, { role: "user", text: m }, { role: "ai", text: "Thinking…", kind: "wait" }]);
     try {
       const r = await createChatReply({ message: m, profile, mode: built.mode, text: built.text, detected: built.detected, plan: built.plan, history });
-      setLines((l) => [...l.slice(0, -1), { role: "ai", text: r.reply }]);
-      if (r.plan) onPlan(r.plan);
+      const said: ChatMessage[] = [{ role: "user", text: m }, { role: "ai", text: r.reply }];
+      setLines((l) => [...l.slice(0, -2), ...said]);
+      onReply([...built.chat, ...said].slice(-40), r.plan);
     } catch (err) {
       // Drop the failed question from history; show the error in its place.
       setLines((l) => [...l.slice(0, -2), { role: "ai", text: err instanceof Error ? err.message : String(err), kind: "bad" }]);

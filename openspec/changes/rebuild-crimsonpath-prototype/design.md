@@ -98,6 +98,9 @@ Desktop (≥960px)                         Phone (<640px)
 - **Copy**: the research app's copy stays where it's clear, with "→" removed from buttons and "·" removed from meta strings.
 - **Accessibility floor**: visible focus rings, ARIA tabs and listbox for autocomplete, 44px touch targets, checked at 200% text size.
 
+### Decision: Saved roadmaps live in the browser
+Roadmaps are saved in localStorage (`crimsonpath_roadmaps_v1`, up to 20, newest first), each with its id, name, plan, detected codes, input text and last 40 chat messages, parsed with `SavedRoadmapSchema` on read. Every change saves at once; there is no Save button. Reason: the prototype runs locally for one student per browser and has no accounts, so a server store would add a database and sign-in for no gain. Ceiling: roadmaps don't move between browsers or devices; the Drive export covers taking one to a phone.
+
 ### Decision: Lead persona as the main-session agent
 `.claude/agents/lead.md` (model opus), started with `claude --agent lead`. It reads `tasks.md`, hands each task to a subagent (sonnet for routine edits and tests, haiku for lookups), reviews the result against the spec, runs the checks, ticks the task, commits, and pushes `main` at the end of each task group. Then it reports status, risks and the next decision to the managing lead. Why the main session: Claude Code subagents can't start subagents, so a lead that delegates has to be the main thread.
 

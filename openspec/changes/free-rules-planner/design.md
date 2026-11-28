@@ -27,6 +27,9 @@ Order of checks: why, move, drop, swap or easier, lighter, graduation, GenEd, cr
 ### Decision: GitHub Pages
 A workflow builds with `BASE_PATH=/crimson-path/` after `npm run check` and deploys `dist/`. Reason: free, already where the repo lives, no new account.
 
+### Decision: Semester tabs and a quieter IU look
+The vertical path got long once plans ran to graduation, so semesters became tabs (WAI-ARIA tabs pattern, all panels rendered and hidden so print shows every semester). The tab strip is the one bold element: the selected tab fills crimson and every tab carries a load meter. Everything else uses IU Cream (#EEEDEB) panels, white cards and thin lines; suggested classes use an open crimson ring instead of blue, so crimson is the only accent. Reason: the lead asked for a shorter, cleaner, trendier page in IU colors.
+
 ## Risks / Trade-offs
 
 - [Model download blocked or slow] → keyword matching takes over, logged as `matcher_fallback`.

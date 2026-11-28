@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent } from "react";
 import termRows from "../shared/data/terms.json" with { type: "json" };
 import { catalog, firstNum, GENED_AREAS, genedOf, norm } from "../shared/catalog.ts";
 import { upcomingTerms } from "../shared/programs.ts";
@@ -101,7 +101,7 @@ export function Planner({ profile, onRetake, onEditTaken }: { profile: Profile; 
   const nTaken = profile.taken.length + profile.takenOther.length;
 
   return (
-    <main className="planner">
+    <main className={`planner${built ? " has-plan" : ""}`}>
       <aside className="side">
         <section className="you" aria-label="Your profile">
           <div className="row"><h2>You</h2><button type="button" className="link" onClick={onRetake}>Retake quiz</button></div>
@@ -196,21 +196,108 @@ function Roadmap({ built, profile, onChange }: { built: Built; profile: Profile;
   const prog = progressOf(plan, profile, new Date());
   const pct = (n: number) => `${Math.min((n / DEGREE_CREDITS) * 100, 100)}%`;
 
+  // One semester open at a time. A chat change jumps to the semester it touched.
+  const [open, setOpen] = useState(plan.semesters[0]?.term ?? "");
+  const prev = useRef(plan);
+  useEffect(() => {
+    const sig = (t?: { items: { code: string }[] }) => t?.items.map((i) => i.code).join() ?? "";
+    const changed = plan.semesters.find((t) => sig(t) !== sig(prev.current.semesters.find((x) => x.term === t.term)));
+    prev.current = plan;
+    if (changed) setOpen(changed.term);
+  }, [plan]);
+  const current = plan.semesters.find((t) => t.term === open) ?? plan.semesters[0];
+  const tabs = useRef<(HTMLButtonElement | null)[]>([]);
+  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    const i = plan.semesters.findIndex((t) => t.term === current?.term);
+    const next = e.key === "ArrowRight" ? i + 1 : e.key === "ArrowLeft" ? i - 1 : e.key === "Home" ? 0 : e.key === "End" ? plan.semesters.length - 1 : null;
+    const t = next === null ? undefined : plan.semesters[Math.max(0, Math.min(next, plan.semesters.length - 1))];
+    if (!t) return;
+    e.preventDefault();
+    setOpen(t.term);
+    tabs.current[plan.semesters.indexOf(t)]?.focus();
+  };
+  const creditsIn = (t: { items: { credits: string }[] }) => t.items.reduce((a, i) => a + firstNum(i.credits), 0);
+
   return (
     <article className="roadmap">
-      <div className="title">
-        <input aria-label="Roadmap name" value={built.name} maxLength={80} placeholder="Name this roadmap" onChange={(e) => onChange({ ...built, name: e.target.value })} />
-        <span className="muted small">Saved {new Date(built.savedAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span>
-      </div>
-      {plan.profile_summary && <p className="summary">{plan.profile_summary}</p>}
-      <div className="grad" aria-label={`${prog.taken} credits taken and ${prog.planned} planned, of ${DEGREE_CREDITS}`}>
-        <div className="grad-bar" aria-hidden="true"><i className="taken" style={{ width: pct(prog.taken) }} /><i className="planned" style={{ width: pct(prog.planned) }} /></div>
-        <p>
-          <span><i className="key taken" aria-hidden="true" />{prog.taken} credits taken</span>
-          <span><i className="key planned" aria-hidden="true" />{prog.planned} in this plan</span>
-          <span className="muted">of {DEGREE_CREDITS} to graduate{prog.left !== null && `, ${prog.left} ${prog.left === 1 ? "semester" : "semesters"} until ${profile.gradTerm}`}</span>
-        </p>
-      </div>
+      <header className="overview">
+        <div className="title">
+          <input aria-label="Roadmap name" value={built.name} maxLength={80} placeholder="Name this roadmap" onChange={(e) => onChange({ ...built, name: e.target.value })} />
+          <span className="muted small">Saved {new Date(built.savedAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span>
+        </div>
+        {plan.profile_summary && <p className="summary">{plan.profile_summary}</p>}
+        <div className="grad" aria-label={`${prog.taken} credits taken and ${prog.planned} planned, of ${DEGREE_CREDITS}`}>
+          <div className="grad-bar" aria-hidden="true"><i className="taken" style={{ width: pct(prog.taken) }} /><i className="planned" style={{ width: pct(prog.planned) }} /></div>
+          <p>
+            <span><i className="key taken" aria-hidden="true" />{prog.taken} credits taken</span>
+            <span><i className="key planned" aria-hidden="true" />{prog.planned} in this plan</span>
+            <span className="muted">of {DEGREE_CREDITS} to graduate{prog.left !== null && `, ${prog.left} ${prog.left === 1 ? "semester" : "semesters"} until ${profile.gradTerm}`}</span>
+          </p>
+        </div>
+        <dl className="figures">
+          <div><dt>Classes</dt><dd>{all.length}</dd></div>
+          {mode === "notes" && <div className="c"><dt>Counselor's picks</dt><dd>{nC}</dd></div>}
+          <div className="s"><dt>Suggested for you</dt><dd>{all.length - nC}</dd></div>
+          <div><dt>{nd ? `Days until ${nd.label}` : "Next deadline"}</dt><dd>{nd ? nd.days : "–"}</dd></div>
+        </dl>
+      </header>
+
+      {plan.semesters.length === 0 || !current
+        ? <p className="hint">No matching classes were found in the catalog. Ask your advisor which courses fit these goals.</p>
+        : (
+          <section className="semesters" aria-label="Semesters">
+            <div className="termtabs" role="tablist" aria-label="Semesters" onKeyDown={onKey}>
+              {plan.semesters.map((t, i) => {
+                const cr = creditsIn(t);
+                const style: CSSProperties & Record<"--load", number> = { "--load": Math.min(cr / target, 1) };
+                const on = t.term === current.term;
+                return (
+                  <button key={t.term} ref={(el) => { tabs.current[i] = el; }} type="button" role="tab" id={`term-${i}`} aria-controls={`termpanel-${i}`}
+                    aria-selected={on} tabIndex={on ? 0 : -1} className={cr > target ? "over" : ""} style={style} onClick={() => setOpen(t.term)}>
+                    <b>{t.term}</b>
+                    <span>{cr} credits</span>
+                    <i aria-hidden="true" />
+                  </button>
+                );
+              })}
+            </div>
+            {plan.semesters.map((t, i) => {
+              const cr = creditsIn(t);
+              return (
+                <div key={t.term} className="termpanel" role="tabpanel" id={`termpanel-${i}`} aria-labelledby={`term-${i}`} hidden={t.term !== current.term}>
+                  <div className="termhead">
+                    <h3>{t.term}</h3>
+                    <p className="when">{TERM_SHORT.get(t.term) || "Dates: check One.IU"}</p>
+                    <p className={`load${cr > target ? " over" : ""}`}>{cr} credits planned{cr > target ? `, over your ${target}-credit target` : ` of about ${target}`}</p>
+                  </div>
+                  <ul className="classes">{t.items.map((it) => (
+                    <li key={it.code + it.name}>
+                      <details className={`class ${it.origin === "counselor" ? "c" : "s"}`}>
+                        <summary>
+                          <i className={`stop ${it.origin === "counselor" ? "c" : "s"}`} aria-label={it.origin === "counselor" ? "Counselor's pick" : "Suggested for you"} />
+                          <span className="code">{it.code}</span><span className="cr">{it.credits} cr</span>
+                          <span className="name">{it.name.toLowerCase()}</span>
+                          {it.gened.length > 0 && <span className="ge">{it.gened.map((g) => <em key={g}>{g}</em>)}</span>}
+                        </summary>
+                        <p><b>Deadline</b> {it.deadline}</p>
+                        <p><b>Why</b> {it.reason}</p>
+                        {it.origin === "suggested" && it.fit && <p><b>Fits you</b> {it.fit}</p>}
+                        {!it.offered && <p className="muted">Confirm the term in iGPS.</p>}
+                        <button type="button" className="link" aria-label={`Remove ${it.code} from this plan`} onClick={() => drop(t.term, it.code, it.name)}>Remove from plan</button>
+                      </details>
+                    </li>
+                  ))}</ul>
+                </div>
+              );
+            })}
+            <p className="legend">
+              {mode === "notes" && <span><i className="stop c" aria-hidden="true" /> Counselor's pick</span>}
+              <span><i className="stop s" aria-hidden="true" /> Suggested for you</span>
+              <span className="muted">Select a class for its deadline and why it's there.</span>
+            </p>
+          </section>
+        )}
+
       <section className="gened" aria-label="GenEd areas covered">
         <h3>GenEd areas</h3>
         <ul>
@@ -223,67 +310,22 @@ function Roadmap({ built, profile, onChange }: { built: Built; profile: Profile;
         </ul>
         <p className="muted small">From IU Bloomington's 2026–27 approved GenEd list. Check your exact requirements with your advisor.</p>
       </section>
-      <p className="figures">
-        <span><b>{all.length}</b> classes over {plan.semesters.length} {plan.semesters.length === 1 ? "semester" : "semesters"}</span>
-        {mode === "notes" && <span className="c"><b>{nC}</b> counselor's picks</span>}
-        <span className="s"><b>{all.length - nC}</b> suggested for you</span>
-        <span><b>{nd ? nd.days : "–"}</b> {nd ? `days until ${nd.label}` : "no dated deadline yet"}</span>
-      </p>
 
-      {plan.semesters.length === 0
-        ? <p className="hint">No matching classes were found in the catalog. Ask your advisor which courses fit these goals.</p>
-        : (
-          <>
-            <p className="legend">
-              {mode === "notes" && <span><i className="stop c" aria-hidden="true" /> Counselor's pick</span>}
-              <span><i className="stop s" aria-hidden="true" /> Suggested for you</span>
-              <span className="muted">Select a class to see its deadline and why it's there.</span>
-            </p>
-            <ol className={`path${plan.semesters.length > 4 ? " long" : ""}`}>
-              {plan.semesters.map((t) => {
-                const cr = t.items.reduce((a, i) => a + firstNum(i.credits), 0);
-                const style: CSSProperties & Record<"--load", number> = { "--load": Math.min(cr / target, 1) };
-                return (
-                  <li key={t.term} className="term" style={style}>
-                    <div className="node" aria-hidden="true" />
-                    <h3>{t.term}</h3>
-                    <p className="when">{TERM_SHORT.get(t.term) || "Dates: check One.IU"}</p>
-                    <p className={`load${cr > target ? " over" : ""}`}>{cr} credits planned{cr > target ? `, over your ${target}-credit target` : ` of about ${target}`}</p>
-                    <ul>{t.items.map((it) => (
-                      <li key={it.code + it.name}>
-                        <details className={`class ${it.origin === "counselor" ? "c" : "s"}`}>
-                          <summary>
-                            <i className={`stop ${it.origin === "counselor" ? "c" : "s"}`} aria-label={it.origin === "counselor" ? "Counselor's pick" : "Suggested for you"} />
-                            <span className="code">{it.code}</span><span className="cr">{it.credits} cr</span>
-                            <span className="name">{it.name.toLowerCase()}</span>
-                            {it.gened.length > 0 && <span className="ge">{it.gened.map((g) => <em key={g}>{g}</em>)}</span>}
-                          </summary>
-                          <p><b>Deadline</b> {it.deadline}</p>
-                          <p><b>Why</b> {it.reason}</p>
-                          {it.origin === "suggested" && it.fit && <p><b>Fits you</b> {it.fit}</p>}
-                          {!it.offered && <p className="muted">Confirm the term in iGPS.</p>}
-                          <button type="button" className="link" aria-label={`Remove ${it.code} from this plan`} onClick={() => drop(t.term, it.code, it.name)}>Remove from plan</button>
-                        </details>
-                      </li>
-                    ))}</ul>
-                  </li>
-                );
-              })}
-            </ol>
-          </>
-        )}
-
-      {plan.suggestions.length > 0 && (
-        <section>
-          <h3>{mode === "interests" ? "What you're interested in" : "What your counselor suggested"}</h3>
-          <ul className="said">{plan.suggestions.map((s) => <li key={s}>{s}</li>)}</ul>
-        </section>
-      )}
-      {plan.ask_advisor.length > 0 && (
-        <section>
-          <h3>Ask your advisor</h3>
-          <ul className="advisor">{plan.ask_advisor.map((a) => <li key={a.need + a.why}><b>{a.need}</b> {a.why}</li>)}</ul>
-        </section>
+      {(plan.suggestions.length > 0 || plan.ask_advisor.length > 0) && (
+        <div className="notes">
+          {plan.suggestions.length > 0 && (
+            <section>
+              <h3>{mode === "interests" ? "What you're interested in" : "What your counselor suggested"}</h3>
+              <ul className="said">{plan.suggestions.map((s) => <li key={s}>{s}</li>)}</ul>
+            </section>
+          )}
+          {plan.ask_advisor.length > 0 && (
+            <section>
+              <h3>Ask your advisor</h3>
+              <ul className="advisor">{plan.ask_advisor.map((a) => <li key={a.need + a.why}><b>{a.need}</b> {a.why}</li>)}</ul>
+            </section>
+          )}
+        </div>
       )}
       <Chat built={built} profile={profile} onReply={(chat, p) => onChange({ ...built, chat, plan: p ?? plan })} />
     </article>

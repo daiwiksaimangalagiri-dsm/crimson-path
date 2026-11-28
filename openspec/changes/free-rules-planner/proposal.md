@@ -12,7 +12,7 @@ The lead wants CrimsonPath open to the public. With the Claude API, every visito
 - Replace the AI chat with phrase rules: add a class on a topic or GenEd area, move, drop, swap for an easier class, make a semester lighter, and answer why, credits, GenEd and graduation questions. Anything else gets a list of what it can do.
 - The free planner is the default. The Claude server stays for local use with `VITE_PLANNER=claude` and an API key.
 - Publish the site free on GitHub Pages from `main` after the checks pass.
-- Plans longer than 4 semesters show the path top to bottom.
+- Show the roadmap as semester tabs, each with its credits and a load meter, and restyle the app in IU Crimson and IU Cream: a light header with a crimson rule, one overview panel for the summary and figures, cream GenEd chips, pill buttons. On phones the roadmap comes first.
 
 ## Capabilities
 

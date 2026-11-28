@@ -176,7 +176,7 @@ export async function buildRoadmap(
     ? lines.filter((l) => /\b(club|internship|event|workshop|organization|career fair)s?\b/i.test(l)).map((l) => ({ need: l.slice(0, 140), why: NOT_LISTED }))
     : [];
   for (const d of detected) {
-    if (d.status === "similar") ask.push({ need: d.mentioned, why: `The catalog has more than one class like this (${(d.candidates ?? []).map((c) => c.code).join(", ")}). Ask your counselor which one they meant.` });
+    if (d.status === "similar") ask.push({ need: d.mentioned, why: `The catalog has more than one class like this (${[...new Set((d.candidates ?? []).map((c) => c.code))].join(", ")}). Ask your counselor which one they meant.` });
   }
   const suggestions = mode === "notes"
     ? lines.filter((l) => /\b(take|add|join|look|consider|recommend|try)\b/i.test(l)).slice(0, 6)

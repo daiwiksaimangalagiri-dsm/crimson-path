@@ -51,9 +51,21 @@ The system SHALL answer chat messages without AI: add a class on a topic or GenE
 - **WHEN** the student types "tell me a joke"
 - **THEN** the plan doesn't change and the reply lists the supported requests
 
-### Requirement: Long plans read top to bottom
-The system SHALL show plans with more than 4 semesters as a vertical path at every screen width.
+### Requirement: Semesters show as tabs
+The system SHALL show the roadmap one semester at a time, with a tab for each semester that shows its credits and a load meter against the student's target. The first semester SHALL open by default; a chat change SHALL open the semester it changed. Tabs SHALL work with the arrow, Home and End keys. Printing SHALL show every semester. On phones the roadmap SHALL appear above the profile and input once it exists.
 
-#### Scenario: Freshman plan
-- **WHEN** a plan has 7 semesters
-- **THEN** every semester is visible without scrolling sideways
+#### Scenario: Pick a semester
+- **WHEN** the student selects the Fall 2028 tab
+- **THEN** only Fall 2028's classes show, with its dates and credit load
+
+#### Scenario: Chat adds a class
+- **WHEN** the student types "add a photography class in fall 2027"
+- **THEN** the Fall 2027 tab opens and shows the new class
+
+#### Scenario: Over the target
+- **WHEN** a semester's credits exceed the student's target
+- **THEN** its tab and its panel say so in crimson
+
+#### Scenario: Topic courses
+- **WHEN** a counselor's code matches several catalog classes that share one code
+- **THEN** Ask your advisor lists that code once

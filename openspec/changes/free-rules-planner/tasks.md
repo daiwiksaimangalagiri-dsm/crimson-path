@@ -10,3 +10,7 @@
 
 - [x] 2.1 Add `npm run build` and `.github/workflows/pages.yml`, and document hosting in `docs/setup.md`
 - [x] 2.2 Turn on GitHub Pages (Actions source) and verify the live site builds a roadmap
+
+## 3. Semester tabs and IU look (requested 2026-11-28)
+
+- [x] 3.1 Replace the path with semester tabs (keyboard, print, jump to changed term), restyle in IU Crimson and Cream, roadmap first on phones. Verify tests, `npm run e2e` and screenshots at 375px and 1280px, light and dark

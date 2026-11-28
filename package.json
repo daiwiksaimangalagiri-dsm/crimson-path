@@ -9,10 +9,13 @@
     "dev": "node --env-file-if-exists=.env --watch server/main.ts & vite",
     "server": "node --env-file-if-exists=.env server/main.ts",
     "check": "tsc --noEmit && vitest run",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "build": "vite build",
+    "preview": "vite preview"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.10.0",
+    "@huggingface/transformers": "4.3.2",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "zod": "4.6.7"

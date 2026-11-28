@@ -1,0 +1,85 @@
+import { describe, expect, it } from "vitest";
+import { catalog, firstNum, genedOf, level } from "./catalog.ts";
+import { keywordRanker } from "./match.ts";
+import { buildRoadmap, loadOf, replyToChat } from "./rules.ts";
+import type { Plan, Profile } from "./schemas.ts";
+
+const now = new Date("2026-11-28T12:00:00");
+const rank = keywordRanker(catalog);
+const profile: Profile = {
+  year: "Sophomore", school: "Luddy School of Informatics, Computing, and Engineering", major: "Informatics", minor: "Business",
+  gradTerm: "Spring 2029", summer: ["Internship or job"], interests: ["UX & design", "Data & analytics"], goal: "A full-time job",
+  credits: "14–15 (typical)", learn: ["Hands-on projects"], math: "Fine in small doses", time: "5–10", taken: ["INFO-I 101", "ENG-W 131"], takenOther: [],
+};
+const NOTES = `Career coach meeting
+- Take INFO-I 201 next semester.
+- Take CSCI-C 200 and INFO-I 101 again if needed.
+- Coach mentioned BUS-M 999 for later.
+- Join a UX club and look for a summer internship.
+- Look into a statistics class for next fall.`;
+const items = (plan: Plan) => plan.semesters.flatMap((t) => t.items);
+
+describe("free planner", () => {
+  it("builds a checked plan from counselor notes", async () => {
+    const { plan, detected } = await buildRoadmap({ mode: "notes", text: NOTES, profile }, rank, now);
+    const terms = plan.semesters.map((t) => t.term);
+    expect(terms[0]).toBe("Spring 2027");
+    expect(terms.at(-1)).toBe("Spring 2029");
+    expect(terms.some((t) => t.startsWith("Summer"))).toBe(false); // no summer classes picked
+    expect(plan.semesters[0]?.items.slice(0, 2).map((i) => [i.code, i.origin])).toEqual([["INFO-I 201", "counselor"], ["CSCI-C 200", "counselor"]]);
+    const codes = items(plan).map((i) => i.code);
+    expect(codes).not.toContain("INFO-I 101"); // taken
+    expect(new Set(codes).size).toBe(codes.length); // no duplicates
+    expect(plan.ask_advisor.map((a) => a.need).join(" ")).toMatch(/INFO-I 101.*|BUS-M 999/);
+    expect(plan.ask_advisor.some((a) => a.need.includes("BUS-M 999"))).toBe(true);
+    expect(plan.ask_advisor.some((a) => /UX club/.test(a.need))).toBe(true);
+    expect(detected.find((d) => d.mentioned === "BUS-M 999")?.status).toBe("not_in_catalog");
+    for (const t of plan.semesters) expect(t.items.reduce((a, i) => a + firstNum(i.credits), 0)).toBeLessThanOrEqual(loadOf(profile));
+    // Sophomore: no 300-level suggestions before junior year (Fall 2027)
+    expect(plan.semesters[0]?.items.filter((i) => i.origin === "suggested").every((i) => level(i.code) < 300)).toBe(true);
+    // Fills GenEd gaps and picks major and minor classes
+    expect(new Set(items(plan).flatMap((i) => i.gened)).size).toBeGreaterThanOrEqual(5);
+    expect(codes.some((c) => c.startsWith("INFO-I"))).toBe(true);
+    expect(items(plan).some((i) => /Business minor/.test(i.reason))).toBe(true);
+  });
+
+  it("follows interests and keeps away from math when asked", async () => {
+    const p: Profile = { ...profile, math: "I'd rather avoid them", summer: ["Take summer classes"] };
+    const { plan } = await buildRoadmap({ mode: "interests", text: "photography and sports marketing", profile: p }, rank, now);
+    expect(plan.semesters.some((t) => t.term === "Summer 2027")).toBe(true);
+    expect(items(plan).every((i) => i.origin === "suggested")).toBe(true);
+    expect(items(plan).some((i) => /photograph|sport/i.test(i.name))).toBe(true);
+    expect(items(plan).some((i) => /calculus|programming/i.test(i.name))).toBe(false);
+  });
+
+  it("answers and changes the plan from chat phrases", async () => {
+    const { plan, detected } = await buildRoadmap({ mode: "notes", text: NOTES, profile }, rank, now);
+    const ask = (message: string, p: Plan = plan) => replyToChat({ message, profile, mode: "notes", text: NOTES, detected, plan: p, history: [] }, rank, now);
+
+    const moved = await ask("move CSCI-C 200 to fall 2027");
+    expect(moved.plan?.semesters.find((t) => t.term === "Fall 2027")?.items.some((i) => i.code === "CSCI-C 200")).toBe(true);
+    expect(moved.plan?.semesters.find((t) => t.term === "Spring 2027")?.items.some((i) => i.code === "CSCI-C 200")).toBe(false);
+
+    expect(items((await ask("drop CSCI-C 200")).plan ?? plan).some((i) => i.code === "CSCI-C 200")).toBe(false);
+
+    const added = await ask("add a photography class in spring 2028");
+    expect(added.plan?.semesters.find((t) => t.term === "Spring 2028")?.items.some((i) => /photograph/i.test(i.name))).toBe(true);
+
+    const lighter = await ask("Make it lighter");
+    expect(items(lighter.plan ?? plan).length).toBeLessThan(items(plan).length);
+
+    const easier = await ask("Swap in an easier class");
+    expect(easier.reply).toMatch(/Swapped|couldn't find/);
+
+    const area = await ask("add an A&H class");
+    expect(items(area.plan ?? plan).length).toBe(items(plan).length + 1);
+    expect(items(area.plan ?? plan).filter((i) => genedOf({ attributes: i.gened.join(", ") }).includes("A&H")).length).toBeGreaterThan(0);
+
+    expect((await ask("Why these classes?")).reply).toContain("INFO-I 201: Your counselor named this class.");
+    expect((await ask("can I graduate early?")).reply).toMatch(/credits taken/);
+    expect((await ask("which gen ed areas are left?")).reply).toMatch(/Not covered|every GenEd area/);
+    const lost = await ask("tell me a joke");
+    expect(lost.plan).toBeNull();
+    expect(lost.reply).toMatch(/didn't catch that/);
+  });
+});

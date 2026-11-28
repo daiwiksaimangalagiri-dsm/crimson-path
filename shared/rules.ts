@@ -1,0 +1,297 @@
+// The free planner: builds and edits roadmaps with fixed rules over the catalog, no AI and no API key.
+// Meaning-based matching comes in through `rank` (see shared/match.ts). Every plan still goes through checkPlan.
+import termRows from "./data/terms.json" with { type: "json" };
+import programDepts from "./data/program-depts.json" with { type: "json" };
+import { catalog as defaultCatalog, detectCodes, firstNum, GENED_AREAS, genedOf, level, norm, parseCodes, type Catalog } from "./catalog.ts";
+import { dept, type Ranker, words } from "./match.ts";
+import { checkPlan } from "./plan.ts";
+import { upcomingTerms } from "./programs.ts";
+import type { ChatRequest, ChatResponse, Course, Detected, Mode, Plan, PlanItem, Profile, RoadmapResponse } from "./schemas.ts";
+
+const DEGREE_CREDITS = 120;
+const YEARS = ["Freshman", "Sophomore", "Junior", "Senior"];
+const DEPTS: Record<string, string[]> = programDepts;
+const NOT_LISTED = "Clubs, events and internships aren't in CrimsonPath's files yet.";
+
+// What each quiz interest means in course words.
+const INTEREST_WORDS: Record<string, string> = {
+  "Tech & software": "software computing programming technology systems",
+  "UX & design": "user experience design interaction human computer interface",
+  "Data & analytics": "data analytics statistics analysis visualization",
+  "Business & finance": "business finance accounting economics management",
+  "Marketing & media": "marketing advertising media communication branding",
+  "Health & science": "health biology medicine science public health",
+  "Education & social impact": "education teaching community social justice nonprofit",
+  "Law & policy": "law policy government politics public affairs",
+  "Arts & performance": "art music theatre dance performance studio",
+};
+const LEARN_WORDS: Record<string, RegExp> = {
+  "Hands-on projects": /project|studio|design|workshop|practic/i,
+  "Lectures & reading": /survey|principles|history|introduction/i,
+  "Discussion & writing": /seminar|writing|discussion|composition/i,
+  "Labs & research": /laborator|\blab\b|research|methods/i,
+};
+const MATHY = /calculus|programming|algorithm|differential|linear algebra|discrete|computer science/i;
+const SKIP = /\b(topics|independent|internship|readings|thesis|practicum|special|directed|field|overseas|abroad|honors|individual|variable)\b/i;
+
+export const loadOf = (p: Profile): number => Math.max(firstNum((p.credits.match(/\d+/g) ?? []).at(-1) ?? "15") - (p.time === "20+" ? 3 : 0), 9);
+
+// Terms from next term through the graduation term; summers only when the student plans summer classes.
+export function planTerms(p: Profile, now: Date): string[] {
+  const all = upcomingTerms(now, 20);
+  const end = all.indexOf(p.gradTerm);
+  const span = end < 0 ? all.slice(0, 6) : all.slice(0, end + 1);
+  return span.filter((t) => !t.startsWith("Summer") || p.summer.includes("Take summer classes"));
+}
+
+const deadlineOf = (term: string): string => {
+  const d = /([A-Z][a-z]{2} \d{1,2}, \d{4})/.exec(termRows.find((t) => t.term === term)?.short ?? "")?.[1];
+  return d ? `Before ${term} classes begin (${d})` : `Check One.IU for the ${term} registration date`;
+};
+
+// The level cap for a term: 100–200 level until the student's junior year.
+const maxLevelFor = (p: Profile, termIndex: number, terms: string[]): number => {
+  const regular = terms.slice(0, termIndex).filter((t) => !t.startsWith("Summer")).length;
+  return Math.max(YEARS.indexOf(p.year), 0) + Math.floor(regular / 2) >= 2 ? 499 : 299;
+};
+
+const queryOf = (p: Profile, mode: Mode, text: string): string => [
+  ...p.interests.map((i) => INTEREST_WORDS[i] ?? ""),
+  text.replace(/\b[A-Z]{2,5}[-\s]?[A-Z][-\s]?\d{3}\b/g, ""),
+  p.extra ?? "",
+  mode === "interests" ? text : "",
+].join(" ").trim();
+
+type Ctx = { cat: Catalog; p: Profile; scores: Float32Array; taken: Set<string>; inPlan: Set<string> };
+
+function fitOf(c: Course, p: Profile): string {
+  const why = p.learn.filter((l) => LEARN_WORDS[l]?.test(`${c.title} ${c.description.slice(0, 300)}`));
+  if (why[0]) return `Suits how you learn best: ${why[0].toLowerCase()}.`;
+  if (p.math === "I'd rather avoid them") return "Light on math and coding.";
+  return `Fits a ${p.credits.split(" ")[0]}-credit semester.`;
+}
+
+// Names what matched: a word the student wrote, then a quiz interest.
+function interestReason(c: Course, p: Profile, mode: Mode, text: string): string {
+  const hay = `${c.title} ${c.description.slice(0, 300)}`.toLowerCase();
+  const w = words(text).find((x) => x.length > 3 && hay.includes(x.replace(/(ies|s)$/, "")));
+  if (w) return mode === "notes" ? `Matches "${w}" from your notes.` : `Matches your interest in ${w}.`;
+  const i = p.interests.find((x) => (INTEREST_WORDS[x] ?? "").split(" ").some((k) => hay.includes(k)));
+  return i ? `Matches your interest in ${i.toLowerCase()}.` : "Close to the interests you described.";
+}
+
+// The best course passing `ok`, by meaning score plus small boosts for learning style and math comfort.
+function best(ctx: Ctx, ok: (c: Course) => boolean, byLevel = false): Course | undefined {
+  let top: Course | undefined;
+  let topScore = -Infinity;
+  ctx.cat.courses.forEach((c, i) => {
+    if (!ok(c)) return;
+    const text = `${c.title} ${c.description.slice(0, 300)}`;
+    let s = ctx.scores[i] ?? 0;
+    for (const l of ctx.p.learn) if (LEARN_WORDS[l]?.test(text)) s += 0.05;
+    if (ctx.p.math === "I enjoy them" && MATHY.test(text)) s += 0.05;
+    if (byLevel) s -= level(c.code) / 400; // lower-level classes first for the major
+    if (s > topScore) { top = c; topScore = s; }
+  });
+  return top;
+}
+
+function eligible(ctx: Ctx, maxLevel: number, room: number) {
+  return (c: Course): boolean => {
+    const lvl = level(c.code);
+    const cr = firstNum(c.credits);
+    return lvl >= 100 && lvl <= maxLevel && cr >= 1 && cr <= room && !c.credits.includes("–") && !SKIP.test(c.title)
+      && !(ctx.p.math === "I'd rather avoid them" && MATHY.test(c.title))
+      && !ctx.taken.has(norm(c.code)) && !ctx.inPlan.has(norm(c.code));
+  };
+}
+
+const itemOf = (c: Course, origin: "counselor" | "suggested", term: string, reason: string, fit: string): PlanItem => ({
+  type: "class", origin, name: c.title, code: c.code, deadline: deadlineOf(term), reason, fit, credits: c.credits, offered: c.offered, gened: genedOf(c),
+});
+
+export async function buildRoadmap(
+  { mode, text, profile: p }: { mode: Mode; text: string; profile: Profile },
+  rank: Ranker, now: Date, cat: Catalog = defaultCatalog,
+): Promise<RoadmapResponse> {
+  const detected: Detected[] = mode === "notes" ? detectCodes(cat, text) : [];
+  const query = queryOf(p, mode, text);
+  const scores = query ? await rank(query) : new Float32Array(cat.courses.length);
+  const ctx: Ctx = { cat, p, scores, taken: new Set(p.taken.map(norm)), inPlan: new Set() };
+  const terms = planTerms(p, now);
+  const majorDepts = DEPTS[p.major] ?? [];
+  const minorDepts = p.minor ? DEPTS[p.minor] ?? [] : [];
+  const covered = new Set(p.taken.flatMap((code) => genedOf(cat.byCode.get(norm(code))?.[0] ?? { attributes: "" })));
+  const counselor = detected.flatMap((d) => (d.status === "found" && d.course ? [d.course.code] : []));
+  let credits = p.taken.reduce((a, code) => a + firstNum(cat.byCode.get(norm(code))?.[0]?.credits ?? ""), 0);
+
+  const semesters = terms.map((term, i) => {
+    const items: PlanItem[] = [];
+    const target = term.startsWith("Summer") ? 6 : loadOf(p);
+    let load = 0;
+    const room = () => Math.min(target - load, DEGREE_CREDITS - credits);
+    const add = (c: Course | undefined, origin: "counselor" | "suggested", reason: string): boolean => {
+      if (!c) return false;
+      items.push(itemOf(c, origin, term, reason, origin === "suggested" ? fitOf(c, p) : ""));
+      ctx.inPlan.add(norm(c.code));
+      load += firstNum(c.credits);
+      credits += firstNum(c.credits);
+      for (const g of genedOf(c)) covered.add(g);
+      return true;
+    };
+    const maxLevel = maxLevelFor(p, i, terms);
+    const pickIn = (depts: string[]) => best(ctx, (c) => depts.includes(dept(c.code)) && eligible(ctx, maxLevel, room())(c), true);
+
+    // 1. Classes the counselor named, in the order they were named.
+    while (counselor[0] && room() > 0) {
+      const c = cat.byCode.get(norm(counselor[0]))?.[0];
+      counselor.shift();
+      add(c, "counselor", "Your counselor named this class.");
+    }
+    // 2. Two major classes, lowest level first.
+    for (let n = 0; n < 2; n++) add(pickIn(majorDepts), "suggested", `Builds your ${p.major} major.`);
+    // 3. One class for a GenEd area not covered yet.
+    const gap = GENED_AREAS.find((a) => !covered.has(a));
+    if (gap) add(best(ctx, (c) => genedOf(c).includes(gap) && eligible(ctx, maxLevel, room())(c)), "suggested", `Covers ${gap}, a GenEd area you haven't covered yet.`);
+    // 4. One class for the student's interests.
+    const interest = () => {
+      const c = best(ctx, eligible(ctx, maxLevel, room()));
+      return add(c, "suggested", c ? interestReason(c, p, mode, text) : "");
+    };
+    if (query) interest();
+    // 5. One minor class.
+    if (minorDepts.length) add(pickIn(minorDepts), "suggested", `Counts toward your ${p.minor} minor.`);
+    // 6. Fill the rest of the load: major first, then interests.
+    while (room() >= 1 && (add(pickIn(majorDepts), "suggested", `Builds your ${p.major} major.`)
+      || interest()));
+    // Graduate or professional school: a research class in the last two semesters.
+    if (p.goal === "Grad or professional school" && i >= terms.length - 2) {
+      add(best(ctx, (c) => /research|methods/i.test(c.title) && eligible(ctx, 499, 4)(c)), "suggested", "Research experience helps grad and professional school applications.");
+    }
+    return { term, items };
+  });
+
+  const lines = text.split("\n").map((l) => l.replace(/^[\s\-•*]+/, "").trim()).filter(Boolean);
+  const ask = mode === "notes"
+    ? lines.filter((l) => /\b(club|internship|event|workshop|organization|career fair)s?\b/i.test(l)).map((l) => ({ need: l.slice(0, 140), why: NOT_LISTED }))
+    : [];
+  for (const d of detected) {
+    if (d.status === "similar") ask.push({ need: d.mentioned, why: `The catalog has more than one class like this (${(d.candidates ?? []).map((c) => c.code).join(", ")}). Ask your counselor which one they meant.` });
+  }
+  const suggestions = mode === "notes"
+    ? lines.filter((l) => /\b(take|add|join|look|consider|recommend|try)\b/i.test(l)).slice(0, 6)
+    : [...p.interests.filter((i) => INTEREST_WORDS[i]), ...words(text).slice(0, 4)];
+  const plan: Plan = {
+    profile_summary: `Built from your ${mode === "notes" ? "counselor's notes" : "interests"} and your ${p.major} major, planned through ${terms.at(-1) ?? p.gradTerm} at about ${loadOf(p)} credits a semester${p.math === "I'd rather avoid them" ? ", light on math and coding" : ""}.`,
+    suggestions, semesters, ask_advisor: ask,
+  };
+  return { plan: checkPlan(cat, plan, detected, mode, p.taken), detected };
+}
+
+// ---- Chat: phrase rules over the open plan ----
+
+const SEASON = /\b(spring|summer|fall)\b\s*(\d{4})?/i;
+
+function termIn(message: string, plan: Plan, now: Date): string | undefined {
+  const m = SEASON.exec(message);
+  if (!m?.[1]) return undefined;
+  const season = m[1][0]?.toUpperCase() + m[1].slice(1).toLowerCase();
+  const want = (t: string) => t.startsWith(season) && (!m[2] || t.endsWith(m[2]));
+  return plan.semesters.map((t) => t.term).find(want) ?? upcomingTerms(now, 20).find(want);
+}
+
+const creditsOf = (items: PlanItem[]): number => items.reduce((a, i) => a + firstNum(i.credits), 0);
+const ORDER = (t: string) => upcomingTerms(new Date(2026, 0, 1), 40).indexOf(t);
+const sortTerms = (plan: Plan): Plan => ({ ...plan, semesters: [...plan.semesters].filter((t) => t.items.length).sort((a, b) => ORDER(a.term) - ORDER(b.term)) });
+const without = (plan: Plan, code: string): Plan => sortTerms({ ...plan, semesters: plan.semesters.map((t) => ({ ...t, items: t.items.filter((i) => i.code !== code) })) });
+const termOf = (plan: Plan, code: string) => plan.semesters.find((t) => t.items.some((i) => i.code === code));
+
+export const HELP = "I can change your plan with requests like \"add a photography class\", \"move STAT-S 300 to Fall 2027\", \"drop CSCI-C 200\", \"make spring lighter\", \"swap in an easier class\", or answer \"why these classes?\", \"how many credits?\", \"which GenEd areas are left?\" and \"can I graduate early?\"";
+
+export async function replyToChat(r: ChatRequest, rank: Ranker, now: Date, cat: Catalog = defaultCatalog): Promise<ChatResponse> {
+  const { message: m, plan, profile: p } = r;
+  const all = plan.semesters.flatMap((t) => t.items);
+  const codes = parseCodes(m).filter((c) => all.some((i) => i.code === c));
+  const term = termIn(m, plan, now);
+  const ctx: Ctx = { cat, p, scores: new Float32Array(cat.courses.length), taken: new Set(p.taken.map(norm)), inPlan: new Set(all.map((i) => norm(i.code))) };
+  const say = (reply: string, next: Plan | null = null): ChatResponse => ({ reply, plan: next });
+
+  if (/\bwhy\b/i.test(m)) {
+    const list = (codes.length ? all.filter((i) => codes.includes(i.code)) : all).slice(0, 12);
+    return say(list.map((i) => `${i.code}: ${i.reason}`).join("\n") || "There are no classes in this plan yet.");
+  }
+
+  const code = codes[0];
+  if (code && /\b(move|push|shift|switch|put)\b/i.test(m)) {
+    if (!term) return say(`Which semester should ${code} move to? Try "move ${code} to Fall 2027".`);
+    const item = all.find((i) => i.code === code);
+    if (!item) return say(HELP);
+    const base = without(plan, code);
+    const has = base.semesters.some((t) => t.term === term);
+    const semesters = has ? base.semesters.map((t) => t.term === term ? { ...t, items: [...t.items, { ...item, deadline: deadlineOf(term) }] } : t)
+      : [...base.semesters, { term, items: [{ ...item, deadline: deadlineOf(term) }] }];
+    return say(`Moved ${code} to ${term}.`, sortTerms({ ...plan, semesters }));
+  }
+  if (code && /\b(drop|remove|delete|cut|take out|get rid)\b/i.test(m)) return say(`Removed ${code} from your plan.`, without(plan, code));
+
+  if (/\b(easier|simpler|less (hard|difficult)|swap|replace)\b/i.test(m) && !/\b(load|semester|schedule)\b/i.test(m)) {
+    const old = code ? all.find((i) => i.code === code) : [...all].filter((i) => i.origin === "suggested").sort((a, b) => level(b.code) - level(a.code))[0];
+    if (!old) return say("Every class here was named by your counselor. Ask them before swapping one.");
+    const where = termOf(plan, old.code)?.term ?? "";
+    const area = old.gened[0];
+    const alt = best(ctx, (c) => level(c.code) < level(old.code) && (area ? genedOf(c).includes(area) : dept(c.code) === dept(old.code))
+      && eligible(ctx, level(old.code), 5)(c), true);
+    if (!alt) return say(`I couldn't find an easier class to replace ${old.code}. Ask your advisor for options.`);
+    const swapped = { ...itemOf(alt, "suggested", where, area ? `Covers ${area}, at a lower level than ${old.code}.` : `An easier class in the same department as ${old.code}.`, fitOf(alt, p)) };
+    return say(`Swapped ${old.code} for ${alt.code} ${alt.title.toLowerCase()}, a ${level(alt.code)}-level class.`,
+      { ...plan, semesters: plan.semesters.map((t) => ({ ...t, items: t.items.map((i) => i.code === old.code ? swapped : i) })) });
+  }
+
+  if (/\b(lighter|lighten|less|fewer|too (much|many|heavy)|easier (load|semester|schedule)|overloaded)\b/i.test(m)) {
+    const target = plan.semesters.filter((t) => !term || t.term === term);
+    const dropped: string[] = [];
+    const semesters = plan.semesters.map((t) => {
+      if (!target.includes(t)) return t;
+      const last = [...t.items].reverse().find((i) => i.origin === "suggested");
+      if (!last || t.items.length < 3) return t;
+      dropped.push(`${last.code} from ${t.term}`);
+      return { ...t, items: t.items.filter((i) => i !== last) };
+    });
+    return dropped.length ? say(`Took out ${dropped.join(", ")}.`, { ...plan, semesters })
+      : say("Those semesters are already light, or every class left is one your counselor named.");
+  }
+
+  const taken = p.taken.reduce((a, c) => a + firstNum(cat.byCode.get(norm(c))?.[0]?.credits ?? ""), 0);
+  const planned = creditsOf(all);
+  if (/\b(graduat|on track|finish|early)/i.test(m)) {
+    const left = DEGREE_CREDITS - taken - planned;
+    return say(left > 0
+      ? `You have ${taken} credits taken and ${planned} planned, so ${left} more are needed for ${DEGREE_CREDITS}. Graduating early would mean heavier semesters or summer classes. Check with your advisor, since your degree also has required courses.`
+      : `Your taken and planned classes reach ${taken + planned} credits, at least the ${DEGREE_CREDITS} IU needs. Ask your advisor whether your degree requirements are met too.`);
+  }
+  if (/\bgen ?eds?\b|\brequirement|\bareas?\b/i.test(m)) {
+    const have = new Set([...all.flatMap((i) => i.gened), ...p.taken.flatMap((c) => genedOf(cat.byCode.get(norm(c))?.[0] ?? { attributes: "" }))]);
+    const missing = GENED_AREAS.filter((a) => !have.has(a));
+    return say(missing.length ? `Not covered yet: ${missing.join(", ")}. Ask "add an ${missing[0]} class" to add one.` : "Your taken and planned classes touch every GenEd area. Check the exact counts with your advisor.");
+  }
+  if (/\b(credits?|hours|load)\b/i.test(m)) {
+    return say(`${plan.semesters.map((t) => `${t.term}: ${creditsOf(t.items)} credits`).join("\n")}\nTotal: ${taken} taken + ${planned} planned.`);
+  }
+
+  if (/\b(add|want|need|interested|something|more|class (on|about|in|for)|course (on|about|in|for))\b/i.test(m)) {
+    const forInterests = /my interests?/i.test(m);
+    const area = GENED_AREAS.find((a) => m.toLowerCase().includes(a.toLowerCase()));
+    const topic = forInterests ? queryOf(p, "interests", "") : m.replace(/\b(add|want|need|please|can you|could you|i'd like|interested in|something|about|more)\b/gi, " ");
+    if (!area && !words(topic).length) return say(`What should the class be about? ${HELP}`);
+    ctx.scores = await rank(topic);
+    const into = term ?? [...plan.semesters].sort((a, b) => creditsOf(a.items) - creditsOf(b.items))[0]?.term ?? planTerms(p, now)[0] ?? "";
+    const c = best(ctx, (x) => (!area || genedOf(x).includes(area)) && eligible(ctx, maxLevelFor(p, 2, []), 5)(x));
+    if (!c) return say("I couldn't find a matching class you haven't taken. Try other words.");
+    const item = itemOf(c, "suggested", into, area ? `Covers ${area}, which you asked for.` : `You asked for ${words(topic).slice(0, 4).join(" ")}.`, fitOf(c, p));
+    const has = plan.semesters.some((t) => t.term === into);
+    const semesters = has ? plan.semesters.map((t) => t.term === into ? { ...t, items: [...t.items, item] } : t) : [...plan.semesters, { term: into, items: [item] }];
+    return say(`Added ${c.code} ${c.title.toLowerCase()} (${c.credits} cr) to ${into}.`, sortTerms({ ...plan, semesters }));
+  }
+
+  return say(`I didn't catch that. ${HELP}`);
+}

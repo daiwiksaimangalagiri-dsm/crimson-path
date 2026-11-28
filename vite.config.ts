@@ -5,6 +5,8 @@ const apiPort = process.env.PORT ?? "8787";
 
 export default defineConfig({
   root: "web",
+  base: process.env.BASE_PATH ?? "/", // GitHub Pages serves the site under /crimson-path/
+  build: { outDir: "../dist", emptyOutDir: true },
   envDir: "..",
   plugins: [react()],
   server: { proxy: { "/api/": `http://localhost:${apiPort}` } },

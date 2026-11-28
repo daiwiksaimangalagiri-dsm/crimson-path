@@ -173,13 +173,18 @@ input:focus, textarea:focus { border-color: var(--crimson); outline: none; box-s
 .class p:first-of-type { border-top: 1px dashed var(--line); padding-top: 8px; }
 .class p b { display: block; font-size: 12px; color: var(--slate); font-weight: 600; }
 
-/* Phones: the path runs top to bottom. */
+/* Phones, and plans longer than 4 semesters: the path runs top to bottom. */
+.path.long { grid-auto-flow: row; grid-auto-columns: auto; overflow: visible; }
+.path.long .term { padding: 0 0 0 34px; }
+.path.long .term::before { top: 18px; bottom: calc(-1 * var(--gap)); left: 9px; right: auto; height: auto; width: calc(2px + var(--load, 0) * 8px); transform: translateX(-50%); transform-origin: top; animation-name: draw-down; }
+.path.long .term:last-child::before { bottom: 0; }
+.path.long .term ul { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); margin-top: 8px; }
+@keyframes draw-down { from { transform: translateX(-50%) scaleY(0); } }
 @media (max-width: 640px) {
   .path { grid-auto-flow: row; grid-auto-columns: auto; overflow: visible; }
   .term { padding: 0 0 0 34px; }
   .term::before { top: 18px; bottom: calc(-1 * var(--gap)); left: 9px; right: auto; height: auto; width: calc(2px + var(--load, 0) * 8px); transform: translateX(-50%); transform-origin: top; animation-name: draw-down; }
   .term:last-child::before { bottom: 0; }
-  @keyframes draw-down { from { transform: translateX(-50%) scaleY(0); } }
 }
 
 .said { margin: 0; padding-left: 22px; display: grid; gap: 4px; }

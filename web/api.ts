@@ -3,6 +3,8 @@ import {
   ChatResponseSchema, ErrorResponseSchema, ProfileSchema, RoadmapResponseSchema, SavedRoadmapSchema,
   type ChatRequest, type ChatResponse, type Profile, type RoadmapRequest, type RoadmapResponse, type SavedRoadmap,
 } from "../shared/schemas.ts";
+import { buildRoadmap, replyToChat } from "../shared/rules.ts";
+import { getRanker } from "./semantic.ts";
 
 async function call<T>(path: string, body: unknown, schema: z.ZodType<T>): Promise<T> {
   let res: Response;
@@ -19,8 +21,13 @@ async function call<T>(path: string, body: unknown, schema: z.ZodType<T>): Promi
   return schema.parse(json);
 }
 
-export const createRoadmap = (r: RoadmapRequest): Promise<RoadmapResponse> => call("/api/roadmap", r, RoadmapResponseSchema);
-export const createChatReply = (r: ChatRequest): Promise<ChatResponse> => call("/api/chat", r, ChatResponseSchema);
+// The free planner runs in the browser. Set VITE_PLANNER=claude (with the server and an API key) to use Claude instead.
+const useClaude = import.meta.env.VITE_PLANNER === "claude";
+
+export const createRoadmap = async (r: RoadmapRequest): Promise<RoadmapResponse> =>
+  useClaude ? call("/api/roadmap", r, RoadmapResponseSchema) : buildRoadmap(r, await getRanker(), new Date());
+export const createChatReply = async (r: ChatRequest): Promise<ChatResponse> =>
+  useClaude ? call("/api/chat", r, ChatResponseSchema) : replyToChat(r, await getRanker(), new Date());
 
 const KEY = "crimsonpath_profile_v4";
 

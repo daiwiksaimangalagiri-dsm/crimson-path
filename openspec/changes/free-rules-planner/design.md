@@ -1,0 +1,34 @@
+# Design
+
+## Context
+
+The lead asked for a public, free version that keeps the roadmap, the chat and the saved roadmaps. No API key may be needed.
+
+## Goals / Non-Goals
+
+**Goals:** a useful roadmap for any IU Bloomington major with no server; free-form interests matched by meaning; common edits by typing.
+
+**Non-Goals:** degree audits, prerequisites, open-ended questions, an AI model in the browser (the lead declined the 1–2GB option).
+
+## Decisions
+
+### Decision: Rules run in the browser, in `shared/`
+`buildRoadmap` and `replyToChat` live in `shared/rules.ts` and take a `Ranker`, so tests use keyword matching and the browser uses the model. Reason: no server means free static hosting, and `shared/` keeps them next to `checkPlan`.
+
+### Decision: Precomputed course vectors, query embedded in the browser
+`scripts/collect/vectors.ts` embeds every course (title plus the first 300 characters of its description) with all-MiniLM-L6-v2 at q8, stores int8 vectors in catalog order, and maps each program name to the two closest department centroids. The browser embeds only the student's text. Reason: embedding 6,601 courses in a browser takes minutes; one query takes milliseconds. Rerun the script whenever `courses.json` changes; the browser rejects a vector file whose size doesn't match the catalog.
+
+### Decision: Fill order and limits
+Per semester: counselor codes (in order), two major classes (lowest level first), one GenEd gap, one interest class, one minor class, then major and interest classes until the load is full. Load comes from the quiz (minus 3 credits at 20+ hours of other commitments; 6 in summer). Suggestions stay at 100–200 level before the junior year, skip topics, independent study, variable-credit and honors courses, skip math-heavy titles for students who'd rather avoid math, and stop at 120 credits. Grad-school students get a research or methods class in their last two semesters. Codes with several catalog matches go to Ask your advisor with the candidates.
+
+### Decision: Chat by phrase rules
+Order of checks: why, move, drop, swap or easier, lighter, graduation, GenEd, credits, add. Unmatched messages get the list of supported requests. Reason: predictable, instant and free; the help text keeps students on supported phrasing.
+
+### Decision: GitHub Pages
+A workflow builds with `BASE_PATH=/crimson-path/` after `npm run check` and deploys `dist/`. Reason: free, already where the repo lives, no new account.
+
+## Risks / Trade-offs
+
+- [Model download blocked or slow] → keyword matching takes over, logged as `matcher_fallback`.
+- [Department mapping is by meaning] → a few programs map to a neighbor department; the advisor note on every screen stands.
+- [Phrase rules miss phrasings] → the fallback reply lists what works.

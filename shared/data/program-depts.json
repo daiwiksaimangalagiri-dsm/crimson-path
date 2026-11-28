@@ -1,0 +1,1454 @@
+{
+ "Accounting": [
+  "BUS-A",
+  "BUS-F"
+ ],
+ "African American & African Diaspora St/Religious Studies": [
+  "AAAD-A",
+  "AAAD-X"
+ ],
+ "African American & African Diaspora St/Religious Studies (IntrdscSt BA)": [
+  "AAAD-A",
+  "AAAD-X"
+ ],
+ "African American & African Diaspora Studies (IntrdscSt BA)": [
+  "AAAD-A",
+  "AAAD-X"
+ ],
+ "African American & African Diaspora Studies/English": [
+  "AAAD-A",
+  "AAAD-X"
+ ],
+ "African American & African Diaspora Studies/English (IntrdscSt BA)": [
+  "AAAD-A",
+  "AAAD-X"
+ ],
+ "African American & African Diaspora Studies/History": [
+  "AAAD-A",
+  "AAAD-X"
+ ],
+ "African American & African Diaspora Studies/History (IntrdscSt BA)": [
+  "AAAD-A",
+  "AAAD-X"
+ ],
+ "African American & African Diaspora Studies/Sociology": [
+  "AAAD-A",
+  "AAAD-X"
+ ],
+ "African American & African Diaspora Studies/Sociology (IntrdscSt BA)": [
+  "AAAD-A",
+  "AAAD-X"
+ ],
+ "American Studies": [
+  "AMST-A",
+  "HIST-A"
+ ],
+ "Animal Behavior": [
+  "ABEH-A",
+  "BIOL-Z"
+ ],
+ "Anthropology": [
+  "ANTH-A",
+  "ANTH-X"
+ ],
+ "Anthropology (Anthro BA)": [
+  "ANTH-A",
+  "ANTH-X"
+ ],
+ "Anthropology/Linguistics": [
+  "LING-L",
+  "ANTH-L"
+ ],
+ "Anthropology/Linguistics (Anthro BA)": [
+  "LING-L",
+  "ANTH-L"
+ ],
+ "Art History": [
+  "ARTH-A",
+  "HIST-H"
+ ],
+ "Art History (History BA)": [
+  "ARTH-A",
+  "HIST-H"
+ ],
+ "Arts Management": [
+  "SPEA-A",
+  "SOAD-U"
+ ],
+ "Arts, Culture and World Languages Education": [
+  "EDUC-H",
+  "OVST-A"
+ ],
+ "Astronomy/Astrophysics": [
+  "AST-A",
+  "PHYS-P"
+ ],
+ "Atmospheric Science": [
+  "EAS-A",
+  "AST-A"
+ ],
+ "Atmospheric Science (EGE BS)": [
+  "EAS-A",
+  "AST-A"
+ ],
+ "Audio Engineering": [
+  "MUS-A",
+  "MUS-K"
+ ],
+ "Audio Engineering/Creation and Production": [
+  "MUS-A",
+  "MUS-K"
+ ],
+ "Ballet": [
+  "MUS-J",
+  "THTR-D"
+ ],
+ "Ballet (Dance BFA)": [
+  "MUS-J",
+  "THTR-D"
+ ],
+ "Bassoon": [
+  "MUS-W",
+  "MUS-I"
+ ],
+ "Biochemistry": [
+  "CHEM-C",
+  "BIOT-T"
+ ],
+ "Biology": [
+  "BIOL-L",
+  "BIOL-X"
+ ],
+ "Biomedical Engineering": [
+  "MSCI-M",
+  "ENGR-E"
+ ],
+ "Biotechnology": [
+  "BIOT-T",
+  "BIOT-X"
+ ],
+ "Bosnian, Serbian, and Croatian (LLC BA)": [
+  "SLAV-S",
+  "SLAV-T"
+ ],
+ "Business": [
+  "BUS-X",
+  "BUS-M"
+ ],
+ "Business Intelligence and Data Science": [
+  "BUS-K",
+  "BUS-S"
+ ],
+ "Cello": [
+  "MUS-S",
+  "MUS-F"
+ ],
+ "Central Eurasia (RCS BA)": [
+  "CEUS-R",
+  "REEI-R"
+ ],
+ "Chemistry": [
+  "CHEM-C",
+  "CHEM-X"
+ ],
+ "Choral Teaching": [
+  "MUS-E",
+  "MUS-F"
+ ],
+ "Cinematic Arts": [
+  "MSCH-P",
+  "THTR-T"
+ ],
+ "Clarinet": [
+  "MUS-W",
+  "MUS-F"
+ ],
+ "Classical Studies (History BA)": [
+  "CLAS-X",
+  "HIST-H"
+ ],
+ "Clinical Psychological Science": [
+  "PSY-P",
+  "PSY-X"
+ ],
+ "Cognitive Sci (Psychology BA)": [
+  "COGS-Q",
+  "PSY-P"
+ ],
+ "Cognitive Science": [
+  "COGS-Q",
+  "PSY-P"
+ ],
+ "Cognitive Science (Psychology BS)": [
+  "PSY-P",
+  "COGS-Q"
+ ],
+ "Community Health": [
+  "SPH-B",
+  "SPH-H"
+ ],
+ "Comparative Literature": [
+  "CMLT-C",
+  "ENG-L"
+ ],
+ "Composition": [
+  "MUS-K",
+  "MUS-F"
+ ],
+ "Comprehensive Design": [
+  "SOAD-C",
+  "SOAD-D"
+ ],
+ "Computer Engineering": [
+  "CSCI-C",
+  "ENGR-E"
+ ],
+ "Computer Science": [
+  "CSCI-C",
+  "CSCI-B"
+ ],
+ "Computer Science/Philosophy": [
+  "CSCI-C",
+  "INFO-I"
+ ],
+ "Contemporary Dance (Dance BFA)": [
+  "THTR-D",
+  "MUS-J"
+ ],
+ "Counseling and Student Services": [
+  "EDUC-G",
+  "EDUC-U"
+ ],
+ "Creation and Production": [
+  "MSCH-P",
+  "MSCH-M"
+ ],
+ "Criminology and Criminal Justice": [
+  "CJUS-P",
+  "CJUS-X"
+ ],
+ "Criminology and Criminal Justice (TSAP)": [
+  "CJUS-P",
+  "CJUS-X"
+ ],
+ "Cybersecurity & Global Policy": [
+  "SGIS-S",
+  "INTL-I"
+ ],
+ "Czech (LLC BA)": [
+  "SLAV-C",
+  "BUS-D"
+ ],
+ "Dance BFA": [
+  "THTR-D",
+  "MUS-J"
+ ],
+ "Data Science": [
+  "DSCI-D",
+  "CSCI-B"
+ ],
+ "Dietetics": [
+  "SPH-N",
+  "BIOL-L"
+ ],
+ "Double Bass": [
+  "MUS-S",
+  "MUS-W"
+ ],
+ "Early Childhood Education": [
+  "EDUC-E",
+  "EDUC-P"
+ ],
+ "Early Music": [
+  "MUS-Z",
+  "MUS-T"
+ ],
+ "Early Music Instrument": [
+  "MUS-F",
+  "MUS-Z"
+ ],
+ "Early Music Voice": [
+  "MUS-V",
+  "MUS-Z"
+ ],
+ "Earth and Atmospheric Sciences": [
+  "EAS-A",
+  "EAS-E"
+ ],
+ "Earth and Atmospheric Sciences (EGE BA)": [
+  "EAS-A",
+  "EAS-X"
+ ],
+ "Earth Science": [
+  "EAS-E",
+  "EAS-X"
+ ],
+ "Earth Science (EGE BS)": [
+  "EAS-E",
+  "EAS-X"
+ ],
+ "East Asia (RCS BA)": [
+  "EALC-E",
+  "HIST-G"
+ ],
+ "East Asian Languages & Cultures": [
+  "EALC-E",
+  "HIST-G"
+ ],
+ "Economic Consulting": [
+  "BUS-G",
+  "BUS-X"
+ ],
+ "Economics": [
+  "ECON-E",
+  "BUS-G"
+ ],
+ "Economics and Quantitative Methods": [
+  "ECON-E",
+  "ECON-S"
+ ],
+ "Economics/Mathematics": [
+  "ECON-E",
+  "ECON-S"
+ ],
+ "Economics/Political Science": [
+  "ECON-E",
+  "BUS-G"
+ ],
+ "Elementary Education": [
+  "EDUC-E",
+  "EDUC-N"
+ ],
+ "English": [
+  "LING-L",
+  "SLST-S"
+ ],
+ "English/African American & African Diaspora Studies": [
+  "AAAD-A",
+  "AAAD-X"
+ ],
+ "Entrepreneurship and Corporate Innovation": [
+  "BUS-W",
+  "BUS-G"
+ ],
+ "Environmental & Sustainability Studies": [
+  "SPEA-E",
+  "SPH-V"
+ ],
+ "Environmental Geoscience": [
+  "EAS-E",
+  "SPEA-E"
+ ],
+ "Environmental Geoscience (EGE BS)": [
+  "EAS-E",
+  "SPEA-E"
+ ],
+ "Environmental Health": [
+  "SPH-V",
+  "SPEA-E"
+ ],
+ "Environmental Management": [
+  "SPEA-E",
+  "SPH-O"
+ ],
+ "Environmental Science": [
+  "SPEA-E",
+  "SPH-V"
+ ],
+ "Epidemiology": [
+  "SPH-E",
+  "SPH-H"
+ ],
+ "Euphonium": [
+  "SLAV-P",
+  "MUS-B"
+ ],
+ "Exercise Science": [
+  "SPH-K",
+  "SPH-I"
+ ],
+ "Fashion Design": [
+  "SOAD-F",
+  "SOAD-M"
+ ],
+ "Finance": [
+  "BUS-F",
+  "BUS-A"
+ ],
+ "Flute": [
+  "MUS-W",
+  "MUS-F"
+ ],
+ "Folklore & Ethnomusicology": [
+  "FOLK-F",
+  "ANTH-E"
+ ],
+ "Folklore & Ethnomusicology (Anthro BA)": [
+  "FOLK-F",
+  "ANTH-E"
+ ],
+ "French": [
+  "FRIT-F",
+  "MUS-V"
+ ],
+ "Game Design": [
+  "MSCH-G",
+  "SOAD-W"
+ ],
+ "Gender Studies": [
+  "GNDR-G",
+  "SOC-S"
+ ],
+ "Gender Studies (IntrdscSt BA)": [
+  "GNDR-G",
+  "CSCI-Y"
+ ],
+ "General Music": [
+  "MUS-Z",
+  "MUS-T"
+ ],
+ "Geography": [
+  "GEOG-G",
+  "HON-H"
+ ],
+ "Geography (EGE BA)": [
+  "GEOG-G",
+  "BUS-T"
+ ],
+ "Geography (EGE BS)": [
+  "GEOG-G",
+  "SPH-O"
+ ],
+ "Germanic Studies": [
+  "GER-G",
+  "GER-E"
+ ],
+ "Global Health": [
+  "SPH-H",
+  "SPH-B"
+ ],
+ "Global Media": [
+  "MSCH-D",
+  "MSCH-C"
+ ],
+ "Guitar": [
+  "MUS-L",
+  "MUS-Z"
+ ],
+ "Harp": [
+  "MUS-W",
+  "MUS-F"
+ ],
+ "Healthcare Management & Policy": [
+  "SPEA-H",
+  "SPH-H"
+ ],
+ "Hispanic Literature and Culture (Spanish & Portuguese Major)": [
+  "HISP-S",
+  "HISP-P"
+ ],
+ "Historical Performance": [
+  "MUS-M",
+  "HIST-J"
+ ],
+ "History": [
+  "HIST-H",
+  "HIST-J"
+ ],
+ "History (History BA)": [
+  "HIST-H",
+  "HIST-J"
+ ],
+ "History/African American & African Diaspora Studies": [
+  "AAAD-A",
+  "AAAD-X"
+ ],
+ "History/African American & African Diaspora Studies (History BA)": [
+  "AAAD-A",
+  "AAAD-X"
+ ],
+ "Horn": [
+  "MUS-B",
+  "MUS-W"
+ ],
+ "Human Biology": [
+  "BIOL-L",
+  "PHSL-P"
+ ],
+ "Human Development and Family Studies": [
+  "SPH-F",
+  "EDUC-E"
+ ],
+ "Human Resource Management": [
+  "BUS-Z",
+  "SPEA-V"
+ ],
+ "Individualized Major": [
+  "CSCI-Y",
+  "MUS-Y"
+ ],
+ "Individualized Major (IntrdscSt BA)": [
+  "CSCI-Y",
+  "BUS-X"
+ ],
+ "Informatics": [
+  "INFO-I",
+  "CSCI-B"
+ ],
+ "Information Systems": [
+  "BUS-S",
+  "INFO-I"
+ ],
+ "Instrumental Band": [
+  "MUS-F",
+  "MUS-X"
+ ],
+ "Instrumental Jazz": [
+  "MUS-O",
+  "MUS-Z"
+ ],
+ "Instrumental String": [
+  "MUS-F",
+  "MUS-G"
+ ],
+ "Intelligent Systems Engineering": [
+  "ENGR-E",
+  "CSCI-P"
+ ],
+ "Interdept Mathematics Major: Mathematics/Economics": [
+  "EDUC-N",
+  "ECON-E"
+ ],
+ "Interior Design": [
+  "SOAD-D",
+  "SOAD-X"
+ ],
+ "International Financial Governance, Trade and Development": [
+  "BUS-F",
+  "INTL-I"
+ ],
+ "International Law and Institutions": [
+  "INTL-L",
+  "INTL-I"
+ ],
+ "International Studies": [
+  "INTL-I",
+  "SGIS-S"
+ ],
+ "Italian": [
+  "FRIT-M",
+  "CLAS-L"
+ ],
+ "Jazz": [
+  "MUS-O",
+  "MUS-Z"
+ ],
+ "Jewish Studies": [
+  "JSTU-J",
+  "JSTU-H"
+ ],
+ "Journalism": [
+  "MSCH-J",
+  "MSCH-C"
+ ],
+ "Labor Studies (100% online)": [
+  "LSTU-L",
+  "SOC-X"
+ ],
+ "Law & Public Policy": [
+  "SPEA-V",
+  "BUS-L"
+ ],
+ "Liberal Studies": [
+  "POLS-Y",
+  "COLL-C"
+ ],
+ "Linguistics": [
+  "LING-L",
+  "SLST-S"
+ ],
+ "Linguistics/Anthropology": [
+  "LING-L",
+  "ANTH-L"
+ ],
+ "Management": [
+  "BUS-J",
+  "BUS-Z"
+ ],
+ "Management (TSAP)": [
+  "BUS-J",
+  "BUS-P"
+ ],
+ "Management and Human Organization": [
+  "BUS-Z",
+  "SPEA-V"
+ ],
+ "Management and Human Organization (IntrdscSt BA)": [
+  "BUS-Z",
+  "BUS-X"
+ ],
+ "Marketing": [
+  "BUS-M",
+  "MSCH-A"
+ ],
+ "Marketing and Professional Sales": [
+  "BUS-M",
+  "SOAD-M"
+ ],
+ "Mathematics": [
+  "MATH-M",
+  "EDUC-N"
+ ],
+ "Mathematics (Mathematics BA)": [
+  "EDUC-N",
+  "MATH-M"
+ ],
+ "Mathematics and Data Science": [
+  "DSCI-D",
+  "EDUC-N"
+ ],
+ "Media": [
+  "MSCH-C",
+  "MSCH-S"
+ ],
+ "Media Advertising": [
+  "MSCH-A",
+  "MSCH-C"
+ ],
+ "Merchandising": [
+  "SOAD-M",
+  "SOAD-F"
+ ],
+ "Microbiology": [
+  "BIOL-M",
+  "BIOL-L"
+ ],
+ "Middle East (RCS BA)": [
+  "MELC-M",
+  "AERO-A"
+ ],
+ "Molecular Life Sciences": [
+  "CHEM-C",
+  "MLS-M"
+ ],
+ "Music Business": [
+  "MUS-N",
+  "MUS-U"
+ ],
+ "Musical Theatre BFA": [
+  "THTR-T",
+  "MUS-Z"
+ ],
+ "Neuroscience": [
+  "PSY-P",
+  "PSY-Y"
+ ],
+ "Nonprofit Management & Leadership": [
+  "SPEA-V",
+  "BUS-Z"
+ ],
+ "Nursing": [
+  "NURS-S",
+  "NURS-H"
+ ],
+ "Nursing (100% online)": [
+  "NURS-H",
+  "NURS-S"
+ ],
+ "Nursing (100% online) (TSAP)": [
+  "NURS-S",
+  "NURS-H"
+ ],
+ "Nutrition Science": [
+  "SPH-N",
+  "CHEM-X"
+ ],
+ "Oboe": [
+  "MUS-W",
+  "MUS-F"
+ ],
+ "Operations Management": [
+  "BUS-P",
+  "BUS-J"
+ ],
+ "Organ": [
+  "ANAT-A",
+  "HUBI-B"
+ ],
+ "Parks, Recreation, and the Outdoors": [
+  "SPH-O",
+  "SPH-R"
+ ],
+ "Percussion": [
+  "MUS-F",
+  "MUS-Z"
+ ],
+ "Performance": [
+  "MUS-K",
+  "SOAD-S"
+ ],
+ "Philosophy": [
+  "PHIL-P",
+  "HPSC-X"
+ ],
+ "Philosophy/Computer Science": [
+  "INFO-I",
+  "PHIL-P"
+ ],
+ "Philosophy/Political Science": [
+  "PHIL-P",
+  "POLS-Y"
+ ],
+ "Philosophy/Religious Studies": [
+  "REL-D",
+  "REL-R"
+ ],
+ "Physics": [
+  "PHYS-P",
+  "MATH-M"
+ ],
+ "Piano": [
+  "MUS-P",
+  "MUS-Z"
+ ],
+ "Policy Analysis": [
+  "SPEA-V",
+  "BUS-G"
+ ],
+ "Polish (LLC BA)": [
+  "SLAV-P",
+  "BUS-D"
+ ],
+ "Political Science": [
+  "POLS-Y",
+  "POLS-X"
+ ],
+ "Psychology": [
+  "PSY-P",
+  "PSY-X"
+ ],
+ "Psychology (Psychology BA)": [
+  "PSY-P",
+  "PSY-X"
+ ],
+ "Psychology (Psychology BS)": [
+  "PSY-P",
+  "PSY-M"
+ ],
+ "Public Financial Management": [
+  "BUS-F",
+  "SPEA-V"
+ ],
+ "Public Management & Leadership": [
+  "SPEA-V",
+  "PACE-C"
+ ],
+ "Public Policy Analysis": [
+  "SPEA-V",
+  "POLS-Y"
+ ],
+ "Public Relations": [
+  "MSCH-R",
+  "SPEA-V"
+ ],
+ "Real Estate": [
+  "BUS-R",
+  "BUS-F"
+ ],
+ "Recreational Therapy": [
+  "SPH-Y",
+  "EDUC-G"
+ ],
+ "Relig Studies/African American &Afr Diaspora St (History BA)": [
+  "AAAD-A",
+  "AAAD-X"
+ ],
+ "Religious Studies": [
+  "REL-R",
+  "REL-D"
+ ],
+ "Religious Studies (History BA)": [
+  "REL-R",
+  "REL-A"
+ ],
+ "Religious Studies/Philosophy (History BA)": [
+  "REL-R",
+  "REL-D"
+ ],
+ "Robotics": [
+  "CSCI-B",
+  "ENGR-E"
+ ],
+ "Russian (LLC BA)": [
+  "SLAV-R",
+  "BUS-D"
+ ],
+ "Safety Management": [
+  "SPH-S",
+  "SPEA-V"
+ ],
+ "Saxophone": [
+  "MUS-O",
+  "MUS-W"
+ ],
+ "Secondary Education": [
+  "EDUC-H",
+  "EDUC-M"
+ ],
+ "Secondary Education (TSAP)": [
+  "CSCI-Y",
+  "EDUC-E"
+ ],
+ "Sexual and Reproductive Health": [
+  "SPH-H",
+  "GNDR-G"
+ ],
+ "Slavic East European Languages & Cultures": [
+  "SLAV-T",
+  "SLAV-S"
+ ],
+ "Social Work": [
+  "SWK-S",
+  "SOC-S"
+ ],
+ "Sociology": [
+  "SOC-S",
+  "SOC-X"
+ ],
+ "Spanish": [
+  "HISP-S",
+  "HISP-X"
+ ],
+ "Special Education - Elementary": [
+  "EDUC-K",
+  "EDUC-E"
+ ],
+ "Special Education - Secondary": [
+  "EDUC-K",
+  "EDUC-E"
+ ],
+ "Speech, Language and Hearing Sciences": [
+  "SLHS-S",
+  "LING-L"
+ ],
+ "Sport Marketing & Management": [
+  "SPH-M",
+  "MSCH-B"
+ ],
+ "Sports Media": [
+  "MSCH-B",
+  "MSCH-C"
+ ],
+ "Statistics": [
+  "STAT-S",
+  "DSCI-D"
+ ],
+ "Statistics (Mathematics BA)": [
+  "STAT-S",
+  "MATH-M"
+ ],
+ "Studio Art": [
+  "SOAD-U",
+  "SOAD-S"
+ ],
+ "Supply Chain Management": [
+  "BUS-P",
+  "SOAD-M"
+ ],
+ "Theatre & Drama": [
+  "THTR-T",
+  "MSCH-F"
+ ],
+ "Tourism, Hospitality & Event Management": [
+  "SPH-T",
+  "SPH-R"
+ ],
+ "Trombone": [
+  "MUS-B",
+  "MUS-W"
+ ],
+ "Trumpet": [
+  "MUS-B",
+  "MUS-W"
+ ],
+ "Tuba": [
+  "MUS-B",
+  "MUS-I"
+ ],
+ "Viola": [
+  "MUS-S",
+  "MUS-F"
+ ],
+ "Violin": [
+  "MUS-S",
+  "MUS-F"
+ ],
+ "Visual Arts Education": [
+  "SPEA-A",
+  "EDUC-M"
+ ],
+ "Voice": [
+  "MUS-V",
+  "MUS-A"
+ ],
+ "World Languages Education": [
+  "SLST-S",
+  "LING-L"
+ ],
+ "Youth Development": [
+  "EDUC-P",
+  "SPH-F"
+ ],
+ "African American and African Diaspora Studies": [
+  "AAAD-A",
+  "AAAD-X"
+ ],
+ "African Languages": [
+  "AFRI-L",
+  "LING-L"
+ ],
+ "African Studies": [
+  "AFRI-L",
+  "AAAD-X"
+ ],
+ "American Experience": [
+  "AMST-A",
+  "HIST-A"
+ ],
+ "Animal-Computer Interaction": [
+  "ABEH-A",
+  "INFO-I"
+ ],
+ "Anthropology of Food": [
+  "ANTH-A",
+  "ANTH-E"
+ ],
+ "Archaeology": [
+  "ANTH-P",
+  "ANTH-X"
+ ],
+ "Asian American Studies": [
+  "AAST-A",
+  "EALC-E"
+ ],
+ "Astronomy and Astrophysics": [
+  "AST-A",
+  "PHYS-P"
+ ],
+ "Black Cinema and Media Studies": [
+  "MSCH-F",
+  "AAAD-A"
+ ],
+ "Bosnian, Croatian, Serbian": [
+  "SLAV-S",
+  "SLAV-T"
+ ],
+ "Central Eurasian Studies": [
+  "CEUS-R",
+  "REEI-R"
+ ],
+ "Central Eurasian Studies with Language Certification": [
+  "CEUS-R",
+  "CEUS-T"
+ ],
+ "Child & Adolescent Mental Health": [
+  "EDUC-P",
+  "EDUC-G"
+ ],
+ "Cinema and Media Studies": [
+  "MSCH-F",
+  "MSCH-C"
+ ],
+ "Classical Civilization": [
+  "CLAS-C",
+  "HIST-H"
+ ],
+ "Climate Change Science": [
+  "EAS-A",
+  "EAS-E"
+ ],
+ "Coaching": [
+  "SPH-A",
+  "SPH-M"
+ ],
+ "Communication and Public Advocacy": [
+  "MSCH-R",
+  "ENG-R"
+ ],
+ "Community Visual Arts Education": [
+  "SPEA-A",
+  "SOAD-A"
+ ],
+ "Comparative Arts": [
+  "ARTH-A",
+  "SPEA-A"
+ ],
+ "Computational Linguistics": [
+  "LING-L",
+  "SLST-S"
+ ],
+ "Counseling": [
+  "EDUC-G",
+  "PSY-P"
+ ],
+ "Creative Technologies in Art + Design": [
+  "SOAD-A",
+  "ARTH-A"
+ ],
+ "Creative Writing": [
+  "ENG-W",
+  "SOAD-A"
+ ],
+ "Czech": [
+  "SLAV-C",
+  "SLAV-P"
+ ],
+ "Data and Network Analytics": [
+  "DSCI-D",
+  "STAT-S"
+ ],
+ "Design Studies": [
+  "SOAD-W",
+  "SOAD-C"
+ ],
+ "Dutch Studies": [
+  "GER-N",
+  "GER-X"
+ ],
+ "East Asian Languages and Cultures": [
+  "EALC-E",
+  "HIST-G"
+ ],
+ "East Asian Studies": [
+  "EALC-E",
+  "AAST-A"
+ ],
+ "Economics and Political Science": [
+  "ECON-E",
+  "POLS-Y"
+ ],
+ "Education Policy": [
+  "EDUC-H",
+  "EDUC-E"
+ ],
+ "Educational Studies": [
+  "EDUC-H",
+  "EDUC-E"
+ ],
+ "Entrepreneurship and Small Business Management": [
+  "BUS-W",
+  "BUS-X"
+ ],
+ "Environmental and Sustainability Studies": [
+  "SPEA-E",
+  "GEOG-G"
+ ],
+ "Environmental Science and Health": [
+  "SPH-V",
+  "SPEA-E"
+ ],
+ "Ethics": [
+  "BUS-L",
+  "HUBI-S"
+ ],
+ "Ethnography of Communication": [
+  "ANTH-L",
+  "ANTH-E"
+ ],
+ "European Studies": [
+  "EURO-W",
+  "HIST-B"
+ ],
+ "Event Planning": [
+  "SPH-T",
+  "SPH-R"
+ ],
+ "Fashion Media": [
+  "SOAD-F",
+  "MSCH-C"
+ ],
+ "Fashion Studies": [
+  "SOAD-F",
+  "SOAD-M"
+ ],
+ "Film Production": [
+  "MSCH-P",
+  "MSCH-F"
+ ],
+ "Financial Literacy": [
+  "BUS-F",
+  "BUS-A"
+ ],
+ "Fitness Instruction": [
+  "SPH-K",
+  "SPH-I"
+ ],
+ "Folklore and Ethnomusicology": [
+  "FOLK-F",
+  "ANTH-E"
+ ],
+ "Geographic Information Systems and Remote Sensing": [
+  "GEOG-G",
+  "EAS-E"
+ ],
+ "German": [
+  "GER-G",
+  "GER-E"
+ ],
+ "Global Health Promotion": [
+  "SPH-H",
+  "NURS-K"
+ ],
+ "Greek": [
+  "CLAS-G",
+  "EURO-E"
+ ],
+ "Health, Identity, and Social Justice": [
+  "SOC-S",
+  "SPH-H"
+ ],
+ "Healthcare Management and Policy": [
+  "SPEA-H",
+  "SPH-H"
+ ],
+ "Healthy Aging": [
+  "SPH-B",
+  "NURS-B"
+ ],
+ "Hebrew": [
+  "JSTU-H",
+  "JSTU-L"
+ ],
+ "Higher Education and Student Affairs": [
+  "EDUC-U",
+  "EDUC-H"
+ ],
+ "Hindi": [
+  "INST-H",
+  "INST-B"
+ ],
+ "Homeland Security Studies": [
+  "SPEA-V",
+  "AMST-A"
+ ],
+ "Hospitality Services": [
+  "SPH-T",
+  "SPH-R"
+ ],
+ "Human Sexuality": [
+  "GNDR-G",
+  "HUBI-B"
+ ],
+ "Human-Centered Computing": [
+  "INFO-I",
+  "CSCI-C"
+ ],
+ "Human-Computer Interaction/Design": [
+  "INFO-I",
+  "CSCI-C"
+ ],
+ "Illustration": [
+  "SOAD-S",
+  "SOAD-A"
+ ],
+ "India Studies": [
+  "INST-I",
+  "INST-H"
+ ],
+ "Individualized Minor": [
+  "EDUC-P",
+  "SPH-F"
+ ],
+ "Information Technology": [
+  "INFO-I",
+  "BUS-S"
+ ],
+ "Intelligence Studies": [
+  "ILS-Z",
+  "COGS-Q"
+ ],
+ "Interior Design Studies": [
+  "SOAD-D",
+  "SOAD-X"
+ ],
+ "International and Comparative Education": [
+  "EDUC-H",
+  "OVST-R"
+ ],
+ "International Relations": [
+  "INTL-I",
+  "SGIS-S"
+ ],
+ "Irish Studies": [
+  "EURO-G",
+  "EURO-W"
+ ],
+ "Kinesiology": [
+  "SPH-K",
+  "ANAT-A"
+ ],
+ "Labor Studies": [
+  "LSTU-L",
+  "SOC-X"
+ ],
+ "Latin": [
+  "CLAS-L",
+  "CLAS-X"
+ ],
+ "Latin American and Caribbean Studies": [
+  "LTAM-L",
+  "HIST-F"
+ ],
+ "Latino Studies": [
+  "LATS-L",
+  "HISP-S"
+ ],
+ "Law and Public Policy": [
+  "SPEA-V",
+  "POLS-Y"
+ ],
+ "Leaders and Leadership": [
+  "MIL-G",
+  "BUS-Z"
+ ],
+ "Leadership, Advocacy, and Public Service": [
+  "SPEA-V",
+  "PACE-C"
+ ],
+ "Maternal and Child Health": [
+  "SPH-H",
+  "SPH-B"
+ ],
+ "Media and Diversity": [
+  "MSCH-C",
+  "MSCH-S"
+ ],
+ "Media Management": [
+  "MSCH-C",
+  "MSCH-M"
+ ],
+ "Media Persuasion": [
+  "MSCH-S",
+  "MSCH-C"
+ ],
+ "Media, Sex and Gender": [
+  "MSCH-S",
+  "MSCH-D"
+ ],
+ "Medical Anthropology": [
+  "ANTH-X",
+  "ANTH-A"
+ ],
+ "Medical Humanities": [
+  "HPSC-X",
+  "MSCI-M"
+ ],
+ "Medical Sciences": [
+  "MSCI-M",
+  "HPSC-X"
+ ],
+ "Medieval Studies": [
+  "HIST-B",
+  "HIST-J"
+ ],
+ "Middle Eastern Languages and Cultures": [
+  "MELC-M",
+  "MELC-A"
+ ],
+ "Modern Greek": [
+  "EURO-E",
+  "CLAS-G"
+ ],
+ "Music Scoring for Visual Media": [
+  "MUS-K",
+  "MUS-N"
+ ],
+ "Music Songwriting and Production": [
+  "MUS-U",
+  "MUS-N"
+ ],
+ "Music Studies": [
+  "MUS-U",
+  "MUS-Z"
+ ],
+ "Native American and Indigenous Studies": [
+  "AMST-A",
+  "HIST-A"
+ ],
+ "Nonprofit Management": [
+  "SPEA-V",
+  "SPH-R"
+ ],
+ "Nordic Studies": [
+  "EURO-W",
+  "GER-X"
+ ],
+ "Norwegian": [
+  "GER-E",
+  "SLAV-C"
+ ],
+ "Nutrition": [
+  "SPH-N",
+  "BIOT-T"
+ ],
+ "Obesity and Health": [
+  "SPH-N",
+  "SPH-H"
+ ],
+ "Outdoor Recreation, Parks, and Human Ecology": [
+  "SPH-O",
+  "SPH-R"
+ ],
+ "Personal Well-Being": [
+  "EDUC-G",
+  "PSY-P"
+ ],
+ "Philosophy of Mind and Cognition": [
+  "PHIL-P",
+  "COGS-Q"
+ ],
+ "Philosophy of the Arts": [
+  "SPEA-A",
+  "ARTH-A"
+ ],
+ "Philosophy, Political Science, and Economics": [
+  "ECON-E",
+  "PHIL-P"
+ ],
+ "Policy Studies": [
+  "SPEA-V",
+  "BUS-G"
+ ],
+ "Polish": [
+  "SLAV-P",
+  "SLAV-T"
+ ],
+ "Polish Studies": [
+  "SLAV-P",
+  "SLAV-T"
+ ],
+ "Political Science and Economics": [
+  "POLS-Y",
+  "ECON-E"
+ ],
+ "Portuguese": [
+  "HISP-P",
+  "HISP-X"
+ ],
+ "Pre-Professional Clinical Health": [
+  "SPEA-H",
+  "NURS-B"
+ ],
+ "Public and Environmental Affairs": [
+  "SPEA-V",
+  "SPEA-E"
+ ],
+ "Public Finance": [
+  "BUS-F",
+  "SPEA-V"
+ ],
+ "Public Health": [
+  "SPH-B",
+  "SPH-H"
+ ],
+ "Public Management": [
+  "SPEA-V",
+  "MSCH-R"
+ ],
+ "Recreational Sport Management": [
+  "SPH-M",
+  "SPH-R"
+ ],
+ "Russian": [
+  "SLAV-R",
+  "SLAV-U"
+ ],
+ "Russian and East European Studies": [
+  "REEI-R",
+  "HIST-D"
+ ],
+ "Russian and East European Studies with Language Certification": [
+  "SLAV-R",
+  "REEI-R"
+ ],
+ "Safety": [
+  "SPH-S",
+  "SPH-H"
+ ],
+ "Science, Technology, and Medicine in Society": [
+  "HPSC-X",
+  "MSCI-M"
+ ],
+ "Second Language Studies": [
+  "SLST-S",
+  "LING-L"
+ ],
+ "Security Informatics": [
+  "INFO-I",
+  "CSCI-P"
+ ],
+ "Slavic and East European Languages and Cultures": [
+  "SLAV-T",
+  "SLAV-S"
+ ],
+ "Slavic Cinema": [
+  "SLAV-T",
+  "SLAV-S"
+ ],
+ "Social Science and Medicine": [
+  "HPSC-X",
+  "SPH-H"
+ ],
+ "Social Welfare Advocacy": [
+  "SWK-S",
+  "SOC-S"
+ ],
+ "Sociology of Work and Business": [
+  "SOC-S",
+  "LSTU-L"
+ ],
+ "Southeast Asian and ASEAN Studies": [
+  "EALC-E",
+  "AAST-A"
+ ],
+ "Sport Marketing and Management": [
+  "SPH-M",
+  "MSCH-B"
+ ],
+ "Theatre and Drama": [
+  "THTR-T",
+  "CMLT-C"
+ ],
+ "Tourism, Hospitality, and Event Management": [
+  "SPH-T",
+  "SPH-R"
+ ],
+ "Ukrainian": [
+  "SLAV-U",
+  "SLAV-R"
+ ],
+ "Urban Planning and Community Development": [
+  "SPEA-V",
+  "GEOG-G"
+ ],
+ "Virtual Reality": [
+  "MSCH-G",
+  "MSCH-P"
+ ],
+ "Water Resources Science, Policy, and Management": [
+  "SPEA-E",
+  "GEOG-G"
+ ],
+ "Web Design and Development": [
+  "INFO-I",
+  "SOAD-W"
+ ],
+ "World Political Systems": [
+  "POLS-Y",
+  "INTL-I"
+ ],
+ "Yiddish Studies": [
+  "JSTU-J",
+  "GER-X"
+ ]
+}

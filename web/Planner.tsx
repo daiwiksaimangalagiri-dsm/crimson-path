@@ -4,6 +4,7 @@ import { catalog, firstNum, GENED_AREAS, genedOf, norm } from "../shared/catalog
 import { upcomingTerms } from "../shared/programs.ts";
 import type { ChatMessage, Mode, Plan, Profile, SavedRoadmap } from "../shared/schemas.ts";
 import { createChatReply, createRoadmap, deleteSavedRoadmap, listSavedRoadmaps, updateSavedRoadmap } from "./api.ts";
+import { getRanker } from "./semantic.ts";
 
 const SAMPLE_NOTES = `Career coach meeting, Nov 20
 - Student is an Informatics major interested in UX design and user research.
@@ -59,6 +60,7 @@ export function Planner({ profile, onRetake, onEditTaken }: { profile: Profile; 
   const [error, setError] = useState("");
   const box = useRef<HTMLTextAreaElement>(null);
   const text = texts[mode];
+  useEffect(() => { void getRanker(); }, []); // start loading the course matcher while the student types
 
   const build = async (e: FormEvent) => {
     e.preventDefault();
@@ -152,11 +154,12 @@ export function Planner({ profile, onRetake, onEditTaken }: { profile: Profile; 
           <dt>Clubs</dt><dd>not loaded</dd>
           <dt>Events and workshops</dt><dd>not loaded</dd>
           <dt>Internships</dt><dd>not loaded</dd>
+          <dt>Planner</dt><dd>Runs in your browser. Free, no account.</dd>
         </dl>
       </aside>
 
       <section className="result" aria-live="polite" aria-busy={building}>
-        {building && <p className="status"><span className="spin" aria-hidden="true" />{mode === "notes" ? "Reading your notes and checking every class against the catalog…" : "Reading your interests and searching the catalog…"}</p>}
+        {building && <p className="status"><span className="spin" aria-hidden="true" />{mode === "notes" ? "Reading your notes and checking every class against the catalog…" : "Matching your interests to the catalog…"} The first build loads the course matcher, which can take a few seconds.</p>}
         {!building && error && <p className="error-box" role="alert">{error}</p>}
         {!building && !error && !built && (
           <div className="empty">
@@ -236,7 +239,7 @@ function Roadmap({ built, profile, onChange }: { built: Built; profile: Profile;
               <span><i className="stop s" aria-hidden="true" /> Suggested for you</span>
               <span className="muted">Select a class to see its deadline and why it's there.</span>
             </p>
-            <ol className="path">
+            <ol className={`path${plan.semesters.length > 4 ? " long" : ""}`}>
               {plan.semesters.map((t) => {
                 const cr = t.items.reduce((a, i) => a + firstNum(i.credits), 0);
                 const style: CSSProperties & Record<"--load", number> = { "--load": Math.min(cr / target, 1) };
@@ -318,8 +321,8 @@ function Chat({ built, profile, onReply }: { built: Built; profile: Profile; onR
 
   return (
     <section className="chat">
-      <h3>Ask about your plan</h3>
-      <p className="hint">Ask a question or say what to change, like "Can I take an easier stats class?"</p>
+      <h3>Change your plan</h3>
+      <p className="hint">Say what to change, like "add a photography class", "move STAT-S 300 to fall" or "make spring lighter".</p>
       <ol className="lines" ref={list} aria-live="polite">
         {lines.map((l, n) => <li key={n} className={`line ${l.role} ${l.kind ?? ""}`}>{l.text}</li>)}
       </ol>

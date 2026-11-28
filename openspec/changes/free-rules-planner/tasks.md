@@ -1,0 +1,12 @@
+# Tasks
+
+## 1. Free planner
+
+- [x] 1.1 Add `scripts/collect/vectors.ts`, `shared/match.ts` and the generated `course-vectors.bin` and `program-depts.json`. Verify the department map for a sample of majors
+- [x] 1.2 Add `shared/rules.ts` (build and chat rules). Verify `shared/rules.test.ts`
+- [x] 1.3 Route the web app to the free planner with the browser matcher and keyword fallback; vertical path for long plans. Verify `web/roadmap.test.tsx`, `npm run e2e`, and a real-model build in Chrome
+
+## 2. Public site
+
+- [x] 2.1 Add `npm run build` and `.github/workflows/pages.yml`, and document hosting in `docs/setup.md`
+- [ ] 2.2 Turn on GitHub Pages (Actions source) and verify the live site builds a roadmap

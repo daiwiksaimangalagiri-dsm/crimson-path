@@ -22,3 +22,4 @@ scripts/collect/raw/
 # Playwright test output
 e2e/.results/
 playwright-report/
+dist/

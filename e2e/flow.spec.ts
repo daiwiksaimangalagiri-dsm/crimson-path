@@ -1,22 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
-// Full student flow with Claude stubbed at the API boundary (the server's own tests cover the real handler).
-const plan = {
-  profile_summary: "Hands-on design classes with light coding, since you learn by doing and want a UX job.",
-  suggestions: ["Take INFO-I 201 next semester", "Take CSCI-C 200 for programming", "Add a statistics class next fall", "Join a UX club"],
-  semesters: [
-    { term: "Spring 2027", items: [
-      { type: "class", origin: "counselor", name: "MATHEMATICAL FOUNDATIONS OF INFORMATICS", code: "INFO-I 201", deadline: "Before Spring 2027 classes begin (Jan 11, 2027)", reason: "Your coach named it as the next step after INFO-I 101.", fit: "", credits: "4", offered: "", gened: [] },
-      { type: "class", origin: "counselor", name: "INTRODUCTION TO PROGRAMMING", code: "CSCI-C 200", deadline: "Before Spring 2027 classes begin (Jan 11, 2027)", reason: "UX roles often want some coding.", fit: "", credits: "4", offered: "", gened: ["N&M", "Mathematical Modeling"] } ] },
-    { term: "Fall 2027", items: [
-      { type: "class", origin: "suggested", name: "INTRODUCTION TO STATISTICS", code: "STAT-S 300", deadline: "Check One.IU for the registration date", reason: "Your coach asked for a stats class to analyze survey data.", fit: "Applied and light on theory.", credits: "3", offered: "", gened: ["N&M"] } ] },
-  ],
-  ask_advisor: [
-    { need: "INFO-H 400", why: "Your counselor mentioned this, but it isn't in the catalog. Double-check the code with them." },
-    { need: "UX club", why: "Clubs, events and internships aren't in CrimsonPath's files yet." },
-  ],
-};
-
+// Full student flow on the free planner. The meaning model download is blocked here so the run is fast and
+// offline-safe; the planner falls back to keyword matching (shared/rules.test.ts covers the rules themselves).
 async function shot(page: Page, name: string) {
   for (const [w, h] of [[375, 812], [1280, 900]] as const) {
     await page.setViewportSize({ width: w, height: h });
@@ -25,12 +10,8 @@ async function shot(page: Page, name: string) {
   }
 }
 
-test("quiz, classes taken, build, chat change", async ({ page }) => {
-  await page.route("**/api/roadmap", (r) => r.fulfill({ json: { plan, detected: [] } }));
-  await page.route("**/api/chat", (r) => r.fulfill({ json: {
-    reply: "Moved statistics to Spring 2028 to lighten your fall.",
-    plan: { ...plan, semesters: [plan.semesters[0], { ...plan.semesters[1], term: "Spring 2028" }] },
-  } }));
+test("quiz, classes taken, build, chat change, saved roadmap", async ({ page }) => {
+  await page.route("**/huggingface.co/**", (r) => r.abort());
   await page.goto("/");
 
   await shot(page, "0-welcome");
@@ -68,14 +49,16 @@ test("quiz, classes taken, build, chat change", async ({ page }) => {
   await shot(page, "3-empty");
   await page.getByRole("button", { name: "Try sample notes" }).click();
   await page.getByRole("button", { name: "Build my roadmap" }).click();
-  await expect(page.getByText(plan.profile_summary)).toBeVisible();
+  await expect(page.getByText(/Built from your counselor's notes/)).toBeVisible();
   await page.getByText("INFO-I 201", { exact: true }).click();
-  await expect(page.getByText("Your coach named it as the next step")).toBeVisible();
+  await expect(page.getByText("Your counselor named this class.").first()).toBeVisible();
   await shot(page, "4-roadmap");
 
   await page.getByRole("button", { name: "Make it lighter" }).click();
-  await expect(page.getByText("Moved statistics to Spring 2028")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Spring 2028" })).toBeVisible();
+  await expect(page.getByText(/^Took out /)).toBeVisible();
+  await page.getByRole("textbox", { name: "Your question or change" }).fill("add a photography class in fall 2027");
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(page.getByText(/^Added .* to Fall 2027\.$/)).toBeVisible();
 
   await page.emulateMedia({ colorScheme: "dark" });
   await shot(page, "5-dark");
@@ -84,8 +67,7 @@ test("quiz, classes taken, build, chat change", async ({ page }) => {
   await page.getByRole("textbox", { name: "Roadmap name" }).fill("UX plan with a lighter fall");
   await page.reload();
   await expect(page.getByRole("textbox", { name: "Roadmap name" })).toHaveValue("UX plan with a lighter fall");
-  await expect(page.getByRole("heading", { name: "Spring 2028" })).toBeVisible();
-  await expect(page.getByText("Moved statistics to Spring 2028")).toBeVisible();
+  await expect(page.getByText(/^Added .* to Fall 2027\.$/)).toBeVisible();
   await page.emulateMedia({ colorScheme: "light" });
   await shot(page, "6-saved");
 });

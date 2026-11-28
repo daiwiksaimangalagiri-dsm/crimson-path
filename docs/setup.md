@@ -32,6 +32,7 @@ The repo is public. Secrets go in `.env`, which git ignores. Never commit it.
 | Variable | Needed for | Where to get it |
 |---|---|---|
 | `ANTHROPIC_API_KEY` | Building roadmaps and chat (each call is billed) | https://console.anthropic.com → API keys |
+| `VITE_PLANNER` | Optional. Set to `claude` to build with Claude instead of the free planner (needs `ANTHROPIC_API_KEY` and `npm run dev`) | Leave unset for the free planner, which needs no key |
 | `VITE_GOOGLE_CLIENT_ID` | Optional. Shows "Save to Google Drive" | Google Cloud setup, section 6 |
 
 `.env.example` lists them all.
@@ -55,6 +56,7 @@ Packages (exact versions, pinned in `package-lock.json`):
 | react, react-dom | 19.3.1 | UI |
 | zod | 4.6.7 | Parses every request, the AI's answer and saved profiles |
 | @anthropic-ai/sdk | 1.10.0 | Calls Claude from the server (newest release at least 7 days old at install) |
+| @huggingface/transformers | 4.3.2 | Runs the free planner's matching model (all-MiniLM-L6-v2) in the browser, and precomputes course vectors in `scripts/collect/vectors.ts`. Approved 2026-11-28: 4.3M weekly downloads, 5 maintainers |
 | vite, @vitejs/plugin-react | 8.3.8, 6.3.0 | Dev server and build |
 | typescript | 7.0.2 | Strict type check (`tsc --noEmit`) |
 | vitest | 5.1.1 | Unit tests (5.1.2 was a day old at install) |
@@ -81,11 +83,23 @@ Filled in by task 6.3. Outline: create a Google Cloud project, enable the Drive 
 | `shared/data/courses.json` | 6,601 IU Bloomington undergrad courses: the original catalog paste (3,407) plus 3,194 from IU's public course API, with official credits and 2026–27 GenEd areas from gened.indiana.edu | `node scripts/collect/courses.ts` (keeps every original course; no login; fails loudly if sources change) |
 | `shared/data/programs.json` | IU Bloomington majors (IU's public degree API) and minors (College of Arts and Sciences bulletin, including minors from other schools) | `node scripts/collect/programs.ts` (no login; fails loudly if the sources change) |
 | `shared/data/terms.json` | Known term dates (Spring 2027 only so far) | Edit by hand from the Registrar's academic calendar |
+| `web/public/course-vectors.bin`, `shared/data/program-depts.json` | Meaning vectors for every course, and each major's and minor's two closest departments | `node scripts/collect/vectors.ts` after any change to `courses.json` (downloads the ~25MB model once; about 30 seconds) |
 | `shared/data/clubs.json` | beINvolved public listings | `scripts/collect/clubs.ts` (task 5.1) |
 | `shared/data/events.json` | IU public event listings | `scripts/collect/events.ts` (task 5.2) |
 | `shared/data/internships.json` | A signed-in teammate's Handshake export | `scripts/collect/import-handshake.ts` (task 5.3) |
 
+## 7b. Free planner and public site
+
+The app builds roadmaps with the free rules planner (`shared/rules.ts`) by default. It runs in the browser and needs no API key. To use Claude locally instead, set `VITE_PLANNER=claude` and `ANTHROPIC_API_KEY` in `.env`, then run `npm run dev`.
+
+- `npm run build` writes the static site to `dist/`. `BASE_PATH=/crimson-path/ npm run build && npx vite preview` previews it as GitHub Pages serves it.
+- `.github/workflows/pages.yml` publishes to https://daiwiksaimangalagiri-dsm.github.io/crimson-path/ on every push to `main`, after `npm run check` passes.
+- One-time setup, done by the repo owner: GitHub → Settings → Pages → Source: GitHub Actions. Or run `gh api -X POST repos/daiwiksaimangalagiri-dsm/crimson-path/pages -f build_type=workflow`.
+- The first build on a visitor's browser downloads the matching model from huggingface.co. If that fails, the planner falls back to keyword matching and logs `matcher_fallback` in the browser console.
+
 ## 8. Troubleshooting
+
+- A new roadmap looks generic, or the console shows `matcher_fallback`: the model couldn't load (offline, or huggingface.co blocked). Check the network. If it says the vector file doesn't match the catalog, rerun `node scripts/collect/vectors.ts`.
 
 - Blank page and 404s for `/api.ts` in the browser: the Vite proxy must match `/api/`, not `/api`, or it forwards the frontend's own `api.ts` to the server.
 - Roadmap says the server has no Claude API key: add `ANTHROPIC_API_KEY` to `.env` and restart `npm run dev`.

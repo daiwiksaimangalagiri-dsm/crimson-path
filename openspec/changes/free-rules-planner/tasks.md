@@ -9,4 +9,4 @@
 ## 2. Public site
 
 - [x] 2.1 Add `npm run build` and `.github/workflows/pages.yml`, and document hosting in `docs/setup.md`
-- [ ] 2.2 Turn on GitHub Pages (Actions source) and verify the live site builds a roadmap
+- [x] 2.2 Turn on GitHub Pages (Actions source) and verify the live site builds a roadmap

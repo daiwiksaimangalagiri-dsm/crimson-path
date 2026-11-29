@@ -3,9 +3,10 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getSavedProfile } from "./api.ts";
 import { Quiz, Taken } from "./Intake.tsx";
+import { Welcome } from "./Welcome.tsx";
 
 afterEach(() => { cleanup(); localStorage.clear(); });
-const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+const click = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
 
 describe("quiz", () => {
   it("asks for a major before moving on, and limits interests to 3", () => {
@@ -68,6 +69,17 @@ describe("quiz questions", () => {
   it("loads a profile saved before the new questions", () => {
     localStorage.setItem("crimsonpath_profile_v4", JSON.stringify({ year: "Junior", school: "s", major: "Informatics", gradTerm: "Spring 2028", summer: [], interests: [], goal: "A full-time job", credits: "14–15 (typical)", learn: [], math: "I enjoy them", time: "5–10" }));
     expect(getSavedProfile()).toEqual(expect.objectContaining({ priorCredits: "None", genedDone: [], avoid: [], language: "No language classes", honors: "No" }));
+  });
+});
+
+describe("welcome", () => {
+  it("takes an optional name and says why CrimsonPath helps", () => {
+    const onStart = vi.fn();
+    render(<Welcome onStart={onStart} />);
+    expect(screen.getByRole("complementary", { name: "Why it helps" }).textContent).toMatch(/checked against IU Bloomington's catalog/);
+    fireEvent.change(screen.getByRole("textbox", { name: /What should we call you/ }), { target: { value: "  Maya " } });
+    click(/^Start/);
+    expect(onStart).toHaveBeenCalledWith("Maya");
   });
 });
 

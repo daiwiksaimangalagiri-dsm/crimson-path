@@ -109,6 +109,18 @@ describe("roadmap", () => {
     expect(screen.getByRole("heading", { name: "GenEd areas" })).toBeTruthy();
   });
 
+  it("greets the student by name and lets them change it", () => {
+    const onRename = vi.fn();
+    render(<Planner profile={{ ...profile, name: "Maya Chen" }} onRetake={vi.fn()} onEditTaken={vi.fn()} onRename={onRename} />);
+    expect(screen.getByRole("heading", { name: "Maya Chen, build your first roadmap" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Your profile" }).textContent).toContain("MCMaya Chen");
+    click("Your profile");
+    const field = screen.getByRole("textbox", { name: "Name" });
+    fireEvent.change(field, { target: { value: "Maya" } });
+    fireEvent.blur(field);
+    expect(onRename).toHaveBeenCalledWith("Maya");
+  });
+
   it("edits one answer from the profile", () => {
     const onEditAnswer = vi.fn();
     const onEditTaken = vi.fn();

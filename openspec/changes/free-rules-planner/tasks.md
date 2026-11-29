@@ -30,3 +30,4 @@
 - [x] 6.2 Fill the page: full-width views, an at-a-glance column beside the semester, reasons in class rows, a semester chart in Progress (requested 2026-11-28). Verify tests, `npm run e2e` and screenshots at 375px and 1280px
 - [x] 6.3 Mark suggestions in blue and counselor's picks in crimson; add Start over to the profile and command menu (requested 2026-11-28). Verify tests and `npm run e2e`
 - [x] 6.4 Edit any answer from Your answers with Save and return; add the `?start` link (requested 2026-11-28). Verify tests and `npm run e2e`
+- [x] 6.6 Final polish (requested 2026-11-28): optional name on the welcome screen with a Why it helps panel, IU Cream warmth and GenEd area colors, initials badge, Print or save as PDF, CLAUDE.md commands and file map. Verify tests, `npm run e2e` and screenshots at 375px and 1280px, light and dark

@@ -7,6 +7,9 @@
   --accent-soft: rgb(153 0 0 / 0.07);
   --accent-line: rgb(153 0 0 / 0.38);
   --suggest: #2f6db0; /* suggested classes: blue, so they read apart from the counselor's crimson */
+  --cream: #f4f1ea; /* IU Cream, warmed slightly for screens */
+  /* One muted hue per GenEd area; tags show it as text on a light tint. */
+  --ah: #8a3f7a; --sh: #1f7a6d; --nm: #4d7a1d; --wc: #a35d0a; --wl: #3f55b0; --ec: #9a3b2b; --mm: #2c6f8c;
   --bg: #fcfcfb;
   --side: #f5f4f2;
   --raised: #ffffff;
@@ -33,7 +36,8 @@
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --accent: #e2564c; --accent-hover: #ee6d63; --accent-soft: rgb(226 86 76 / 0.13); --accent-line: rgb(226 86 76 / 0.5); --suggest: #6fa6e0;
+    --accent: #e2564c; --accent-hover: #ee6d63; --accent-soft: rgb(226 86 76 / 0.13); --accent-line: rgb(226 86 76 / 0.5); --suggest: #6fa6e0; --cream: #1d1b19;
+    --ah: #d68fc6; --sh: #6cc4b3; --nm: #9fca6a; --wc: #e2a65a; --wl: #95a6ec; --ec: #e38f7f; --mm: #79bfdc;
     --bg: #1a1918; --side: #151413; --raised: #211f1e; --hover: rgb(255 255 255 / 0.05); --line: rgb(255 255 255 / 0.07); --line-2: rgb(255 255 255 / 0.12);
     --edge: #45403b; --text: #ecebe8; --text-2: #a39f99; --text-3: #6f6b66; --on-accent: #1a1918;
     --warn: #e3a35a; --warn-bg: #2c2416; --bad-bg: #33201e; --shadow: none; --shadow-pop: 0 12px 32px rgb(0 0 0 / 0.5);
@@ -167,7 +171,7 @@ label, .label { display: grid; gap: 6px; font-weight: 500; font-size: 12.5px; co
 }
 .nav-item.rail-only { display: none; }
 
-.sidebar { grid-column: 1; grid-row: 1; display: flex; flex-direction: column; min-width: 0; overflow: hidden; background: var(--side); border-right: 1px solid var(--line); }
+.sidebar { grid-column: 1; grid-row: 1; display: flex; flex-direction: column; min-width: 0; overflow: hidden; background: var(--cream); border-right: 1px solid var(--line); }
 .sb-top { height: 46px; flex: none; display: flex; align-items: center; gap: 9px; padding: 0 8px 0 14px; }
 .sb-brand { font-weight: 600; font-size: 13.5px; white-space: nowrap; }
 .sb-toggle { margin-left: auto; }
@@ -480,3 +484,50 @@ label, .label { display: grid; gap: 6px; font-weight: 500; font-size: 12.5px; co
   body { background: #fff; }
 }
 .profile .composer-actions { position: sticky; bottom: -18px; margin: 0 -22px -18px; padding: 10px 22px 14px; background: var(--raised); border-top: 1px solid var(--line); }
+
+/* ---------- Final polish: warmth, names and GenEd colors ---------- */
+[data-area="ah"] { --area: var(--ah); } [data-area="sh"] { --area: var(--sh); } [data-area="nm"] { --area: var(--nm); }
+[data-area="world-cultures"] { --area: var(--wc); } [data-area="world-languages"] { --area: var(--wl); }
+[data-area="english-composition"] { --area: var(--ec); } [data-area="mathematical-modeling"] { --area: var(--mm); }
+.r-tags em[data-area] { color: var(--area); border-color: color-mix(in srgb, var(--area) 35%, transparent); background: color-mix(in srgb, var(--area) 9%, transparent); }
+.list .area[data-area]::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 2px; margin-right: 8px; background: var(--area); vertical-align: 1px; }
+
+.stat-strip dt { display: flex; align-items: center; gap: 6px; }
+.stat-strip [data-tone="crimson"] .icon { color: var(--accent); }
+.stat-strip [data-tone="blue"] .icon { color: var(--suggest); }
+.stat-strip [data-tone="teal"] .icon { color: var(--sh); }
+.stat-strip [data-tone="plum"] .icon { color: var(--ah); }
+.stat-strip [data-tone="amber"] .icon { color: var(--wc); }
+
+.nav-item.who { height: 44px; gap: 10px; }
+.avatar { display: inline-grid; place-items: center; width: 26px; height: 26px; flex: none; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: 11px; font-weight: 600; letter-spacing: 0.02em; }
+.who-text { display: grid; min-width: 0; line-height: 1.25; }
+.who-text b { font-weight: 500; color: var(--text); }
+.who-text small { font-size: 11.5px; color: var(--text-3); font-weight: 400; }
+.collapsed .nav-item.who { width: 36px; }
+.inline-input { height: 28px; padding: 0 8px; font-size: 13px; }
+.text-btn { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; color: var(--text-2); font-size: 12.5px; padding: 2px 0; }
+.text-btn:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.sem-foot .callout { margin-left: 0; }
+.sem-foot .text-btn { margin-left: auto; }
+
+/* Welcome: the pitch on the left, why it helps on a cream card beside it. */
+.welcome { max-width: 1000px; grid-template-columns: minmax(0, 1fr) 340px; gap: 48px; align-items: start; justify-items: stretch; }
+.welcome-main { display: grid; gap: 16px; justify-items: start; }
+.flow:has(.welcome) { background: radial-gradient(1200px 500px at 100% -10%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 60%), var(--bg); }
+.name-form { display: grid; gap: 8px; width: 100%; max-width: 420px; margin-top: 4px; }
+.name-form .label { color: var(--text); font-size: 13px; }
+.name-form .muted { font-weight: 400; color: var(--text-3); margin-left: 4px; }
+.name-row { display: flex; gap: 8px; }
+.name-row input { height: 38px; }
+.why { background: var(--cream); border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: var(--r-lg); padding: 18px 20px; display: grid; gap: 12px; margin-top: 8px; }
+.why h2 { font-size: 14px; }
+.why p { color: var(--text-2); }
+.why ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.why li { display: grid; grid-template-columns: 16px 1fr; gap: 10px; align-items: start; }
+.why li .icon { color: var(--accent); margin-top: 2px; }
+.why-foot { font-size: 12px; color: var(--text-3) !important; border-top: 1px solid var(--line); padding-top: 10px; }
+@media (max-width: 820px) { .welcome { grid-template-columns: 1fr; gap: 24px; } .name-row { flex-direction: column; } .name-row .btn { width: 100%; } }
+@media print { .sem-aside, .text-btn { display: none !important; } .sem-layout { display: block; } }
+.name-form .label { display: block; }
+.sem-aside .timeline button { grid-template-columns: 88px minmax(40px, 1fr) auto; }

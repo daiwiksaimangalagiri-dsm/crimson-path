@@ -65,7 +65,13 @@ Diagrams are text in the repo, drawn with the `diagrams` skill. The skill covers
 
 Every change runs through the project's check, test and build commands. A task is not done until they pass.
 
-> TODO: list the exact commands (type check, lint, format check, unit/integration tests, migrations) once the stack exists.
+| Check | Command |
+|-------|---------|
+| Type check and unit tests (`tsc --noEmit && vitest run`) | `npm run check` |
+| Full browser flow, screenshots in `e2e/.results/` | `npm run e2e` |
+| Static build for GitHub Pages | `BASE_PATH=/crimson-path/ npm run build` |
+| Spec | `openspec validate --all --strict` |
+| Course vectors after `courses.json` changes | `node scripts/collect/vectors.ts` |
 
 - Write the failing test first. Watch it fail for the right reason, then make it pass.
 - Run the checks after every meaningful edit, not once at the end.
@@ -154,13 +160,18 @@ Tooling is installed by `/Users/daiwik/IU_Workspace/initial_setup/scripts/instal
 
 Read this before exploring the codebase. If you catch yourself searching for something that belongs here, add it.
 
-> TODO: request path, auth model, and a "Where things live" table (`You need` → `Look in`) once the code exists.
+Request path: none by default. The free planner runs in the browser (`web/api.ts` → `shared/rules.ts` with `web/semantic.ts` for matching); everything saves to localStorage. With `VITE_PLANNER=claude`, roadmap and chat calls go to `server/main.ts`, which calls Claude. No accounts or auth.
 
 | You need | Look in |
 |----------|---------|
 | Setting up this project on a new machine | `docs/setup.md` |
 | Installed tools and how to verify them | `/Users/daiwik/IU_Workspace/initial_setup/docs/intitial_setup.md` |
-| What the prototype must do | `openspec/changes/rebuild-crimsonpath-prototype/specs/` |
+| What the prototype must do | `openspec/changes/rebuild-crimsonpath-prototype/specs/` and `openspec/changes/free-rules-planner/specs/` |
+| Planner rules (build, chat, course map picks) | `shared/rules.ts` |
+| App shell, views, details panel | `web/Planner.tsx` |
+| Course map | `web/CourseMap.tsx` |
+| Quiz and classes taken | `web/Intake.tsx` |
+| Design tokens, GenEd colors | `web/styles.css` (top of file) |
 | Original behavior to match | `.research/app/index.html` |
 | Project MCP servers | `.mcp.json` |
 

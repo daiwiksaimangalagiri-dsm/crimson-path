@@ -7,11 +7,15 @@ Collects who the student is (year, IU school, major and minor, expected graduati
 ## ADDED Requirements
 
 ### Requirement: Welcome screen before the quiz
-The system SHALL show new students a short welcome screen that says what CrimsonPath does and the three steps, with one action to start the quiz. Returning students with a saved profile SHALL skip it.
+The system SHALL show new students a short welcome screen that says what CrimsonPath does and the three steps, a "Why it helps" panel, and an optional name field before the action to start the quiz. The name SHALL be saved with the profile, used to greet the student (sidebar, first roadmap, assistant), and editable in Your answers. Returning students with a saved profile SHALL skip the welcome screen.
 
 #### Scenario: First visit
 - **WHEN** a student with no saved profile opens the app
 - **THEN** the welcome screen is shown, and "Start" opens question 1
+
+#### Scenario: Name entered
+- **WHEN** the student types "Maya" and starts
+- **THEN** the sidebar shows Maya with the initial M, and the composer reads "Maya, build your first roadmap"
 
 ### Requirement: Intake quiz asks sixteen questions in order
 The system SHALL show the intake quiz one question at a time, in this order: year, school at IU, major and optional minor, expected graduation term, credits brought in from AP, IB, dual credit or transfer (None, 1–9, 10–19, 20–29, 30 or more), GenEd areas already finished (any of the seven, or None yet), career interests (up to 3), goal after graduation (a full-time job, med, dental or health school, law school, grad school, starting a business, not sure), credit hours per semester, summer plans (up to 2), a language to study (Spanish, French, German, Chinese, Japanese, another, or none), learning style (up to 2), what to keep to a minimum (up to 3 of heavy math, lots of coding, writing-heavy classes, lab sciences, public speaking, or nothing in particular), Hutton Honors College membership, weekly hours for outside commitments, and an optional dream job and note. "None yet" and "Nothing in particular" SHALL clear the other answers to their question, and picking another answer SHALL clear them. Profiles saved before these questions existed SHALL still load, with no prior credit, no finished GenEds, no language, nothing to minimize and no honors. On wide screens the system SHALL list every question beside the current one with the answers given so far.

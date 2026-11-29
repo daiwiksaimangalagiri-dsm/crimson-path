@@ -36,6 +36,8 @@ const VIEWS: { id: View; label: string; icon: IconName; key: string }[] = [
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 const course = (code: string) => catalog.byCode.get(norm(code))?.[0];
 const creditsIn = (items: { credits: string }[]) => items.reduce((a, i) => a + firstNum(i.credits), 0);
+// "World Cultures" -> "world-cultures": the hook for each GenEd area's color in styles.css.
+export const areaKey = (area: string): string => area.toLowerCase().replace(/&/g, "").replace(/\s+/g, "-");
 const targetOf = (p: Profile) => Number(p.credits.match(/\d+/g)?.at(-1) ?? 15);
 
 // Animates a state change with the View Transitions API where the browser has it.
@@ -91,8 +93,8 @@ function changedTerm(before: Plan, after: Plan): string | undefined {
   return after.semesters.find((t) => sig(t) !== sig(before.semesters.find((x) => x.term === t.term)))?.term;
 }
 
-export function Planner({ profile, onRetake, onEditTaken, onStartOver, onEditAnswer }: {
-  profile: Profile; onRetake: () => void; onEditTaken: () => void; onStartOver?: () => void; onEditAnswer?: (questionId: string) => void;
+export function Planner({ profile, onRetake, onEditTaken, onStartOver, onEditAnswer, onRename }: {
+  profile: Profile; onRetake: () => void; onEditTaken: () => void; onStartOver?: () => void; onEditAnswer?: (questionId: string) => void; onRename?: (name: string) => void;
 }) {
   const [saved, setSaved] = useState<Built[]>(listSavedRoadmaps);
   const [built, setBuilt] = useState<Built | null>(() => saved[0] ?? null);
@@ -160,6 +162,7 @@ export function Planner({ profile, onRetake, onEditTaken, onStartOver, onEditAns
     { id: "new", label: "New roadmap", group: "Actions", icon: "plus", keywords: "build create", run: () => setModal("composer") },
     { id: "chat", label: "Ask the assistant", group: "Actions", icon: "sparkle", keywords: "chat change", run: focusChat },
     { id: "sidebar", label: isSidebarOpen ? "Collapse sidebar" : "Expand sidebar", group: "Actions", icon: "sidebar", hint: "[", run: toggleSidebar },
+    ...(built ? [{ id: "print", label: "Print or save as PDF", group: "Actions", icon: "notes" as const, keywords: "export download pdf share", run: () => { transition(() => { setView("semesters"); setSelected(null); }); setTimeout(() => window.print(), 300); } }] : []),
     { id: "answers", label: "Edit your answers", group: "Actions", icon: "user", keywords: "quiz questions profile change", run: () => setModal("profile") },
     { id: "retake", label: "Retake the quiz", group: "Actions", icon: "undo", keywords: "profile questions", run: onRetake },
     { id: "taken", label: "Edit classes taken", group: "Actions", icon: "list", run: onEditTaken },
@@ -184,7 +187,7 @@ export function Planner({ profile, onRetake, onEditTaken, onStartOver, onEditAns
           onMenu={() => setIsDrawerOpen(true)} onView={go} onCommands={() => setModal("commands")} />
         <div className="content">
           {!built
-            ? <div className="empty-wrap"><Composer profile={profile} onBuilt={(r) => { keep(r); open(r); }} title="Build your first roadmap" /></div>
+            ? <div className="empty-wrap"><Composer profile={profile} onBuilt={(r) => { keep(r); open(r); }} title={profile.name ? `${profile.name}, build your first roadmap` : "Build your first roadmap"} /></div>
             : (
               <>
                 <PageHeader built={built} onChange={keep} />
@@ -207,7 +210,7 @@ export function Planner({ profile, onRetake, onEditTaken, onStartOver, onEditAns
       )}
       {modal === "profile" && (
         <Modal label="Your answers" onClose={() => setModal(null)}>
-          <ProfilePanel profile={profile} onRetake={onRetake} onEditTaken={onEditTaken} onStartOver={onStartOver} onEditAnswer={onEditAnswer} />
+          <ProfilePanel profile={profile} onRetake={onRetake} onEditTaken={onEditTaken} onStartOver={onStartOver} onEditAnswer={onEditAnswer} onRename={onRename} />
         </Modal>
       )}
       {modal === "commands" && <CommandMenu commands={commands} onClose={() => setModal(null)} />}
@@ -271,13 +274,17 @@ function Sidebar({ built, saved, view, profile, isOpen, onToggle, onView, onOpen
       <div className="sb-chat hide-rail">{children}</div>
 
       <div className="sb-foot">
-        <button type="button" className="nav-item" onClick={onProfile} title="Your profile" aria-label="Your profile">
-          <Icon name="user" /><span className="hide-rail ellipsis">{profile.year}, {profile.major}</span>
+        <button type="button" className="nav-item who" onClick={onProfile} title="Your profile" aria-label="Your profile">
+          <span className="avatar" aria-hidden="true">{initials(profile)}</span>
+          <span className="hide-rail who-text"><b className="ellipsis">{profile.name || "Your profile"}</b><small className="ellipsis">{profile.year}, {profile.major}</small></span>
         </button>
       </div>
     </aside>
   );
 }
+
+// Up to two initials from the name, or the major's first letter.
+const initials = (p: Profile): string => (p.name ? p.name.split(/\s+/).map((w) => w[0] ?? "").join("").slice(0, 2) : p.major[0] ?? "?").toUpperCase();
 
 function Mark() {
   return <svg width="13" height="16" viewBox="0 0 22 26" aria-hidden="true"><path d="M4 2h14M4 24h14M7 2v22M15 2v22M7 8h-3v10h3M15 8h3v10h-3" stroke="currentColor" strokeWidth="2.6" fill="none" strokeLinecap="round" /></svg>;
@@ -395,7 +402,7 @@ function SemestersView({ built, profile, term, selected, onTerm, onSelect, onPro
                     <i className={`dot ${it.origin === "counselor" ? "c" : "s"}`} aria-label={it.origin === "counselor" ? "Counselor's pick" : "Suggested for you"} />
                     <span className="code">{it.code}</span>
                     <span className="r-main"><span className="r-title cap">{it.name.toLowerCase()}</span><span className="r-why">{it.reason}</span></span>
-                    <span className="r-tags">{it.gened.map((g) => <em key={g}>{g}</em>)}</span>
+                    <span className="r-tags">{it.gened.map((g) => <em key={g} data-area={areaKey(g)}>{g}</em>)}</span>
                     <span className="r-cr">{it.credits} cr</span>
                   </button>
                 </li>
@@ -410,6 +417,7 @@ function SemestersView({ built, profile, term, selected, onTerm, onSelect, onPro
           {mode === "notes" && <span><i className="dot c" />Counselor's pick</span>}
           <span><i className="dot s" />Suggested for you</span>
         </span>
+        <button type="button" className="text-btn" onClick={() => window.print()}><Icon name="notes" size={14} />Print or save as PDF</button>
         {plan.ask_advisor.length > 0 && (
           <button type="button" className="callout" onClick={onProgress}>
             <Icon name="alert" size={14} />{plan.ask_advisor.length} {plan.ask_advisor.length === 1 ? "thing" : "things"} to ask your advisor<Icon name="arrowRight" size={14} />
@@ -490,7 +498,7 @@ function GenEdList({ built, profile }: { built: Built; profile: Profile }) {
         return (
           <li key={g.area} className={has ? "has" : ""}>
             <Icon name={g.done || g.taken ? "checkCircle" : g.planned ? "halfCircle" : "circle"} />
-            <span>{g.area}</span><span className="muted">{status}</span>
+            <span className="area" data-area={areaKey(g.area)}>{g.area}</span><span className="muted">{status}</span>
           </li>
         );
       })}
@@ -523,12 +531,12 @@ function ProgressView({ built, profile }: { built: Built; profile: Profile }) {
   const over = plan.semesters.filter((t) => creditsIn(t.items) > target).length;
   const pct = (n: number) => `${Math.min((n / DEGREE_CREDITS) * 100, 100)}%`;
 
-  const stats: { label: string; value: string; sub?: string }[] = [
-    { label: "Credits", value: `${Math.round(prog.taken + prog.planned)}`, sub: `of ${DEGREE_CREDITS}` },
-    { label: "Classes planned", value: `${all.length}`, sub: mode === "notes" ? `${nC} from counselor` : undefined },
-    { label: "Semesters left", value: prog.left === null ? "–" : `${prog.left}`, sub: `until ${profile.gradTerm}` },
-    { label: "GenEd areas", value: `${covered}`, sub: `of ${gened.length} covered` },
-    { label: "Next deadline", value: nd ? `${nd.days}` : "–", sub: nd ? `days, ${nd.label}` : "none dated yet" },
+  const stats: { label: string; value: string; sub?: string; icon: IconName; tone: string }[] = [
+    { label: "Credits", value: `${Math.round(prog.taken + prog.planned)}`, sub: `of ${DEGREE_CREDITS}`, icon: "gauge", tone: "crimson" },
+    { label: "Classes planned", value: `${all.length}`, sub: mode === "notes" ? `${nC} from counselor` : undefined, icon: "list", tone: "blue" },
+    { label: "Semesters left", value: prog.left === null ? "–" : `${prog.left}`, sub: `until ${profile.gradTerm}`, icon: "calendar", tone: "teal" },
+    { label: "GenEd areas", value: `${covered}`, sub: `of ${gened.length} covered`, icon: "checkCircle", tone: "plum" },
+    { label: "Next deadline", value: nd ? `${nd.days}` : "–", sub: nd ? `days, ${nd.label}` : "none dated yet", icon: "alert", tone: "amber" },
   ];
 
   const sections: ProgressSection[] = [
@@ -584,7 +592,7 @@ function ProgressView({ built, profile }: { built: Built; profile: Profile }) {
   return (
     <div className="progress-view">
       <dl className="stat-strip">
-        {stats.map((s) => <div key={s.label}><dt>{s.label}</dt><dd><b>{s.value}</b>{s.sub && <span>{s.sub}</span>}</dd></div>)}
+        {stats.map((s) => <div key={s.label} data-tone={s.tone}><dt><Icon name={s.icon} size={14} />{s.label}</dt><dd><b>{s.value}</b>{s.sub && <span>{s.sub}</span>}</dd></div>)}
       </dl>
       <div className="sections">
         {sections.map((s) => (
@@ -636,7 +644,7 @@ function Inspector({ built, profile, selected, item, cm, onClose, onPlan }: {
               </dd>
             </div>
             <div className="prop"><dt>Credits</dt><dd>{c.credits}</dd></div>
-            <div className="prop"><dt>GenEd</dt><dd>{genedOf(c).length ? <span className="r-tags">{genedOf(c).map((g) => <em key={g}>{g}</em>)}</span> : <span className="muted">None</span>}</dd></div>
+            <div className="prop"><dt>GenEd</dt><dd>{genedOf(c).length ? <span className="r-tags">{genedOf(c).map((g) => <em key={g} data-area={areaKey(g)}>{g}</em>)}</span> : <span className="muted">None</span>}</dd></div>
             {item && <div className="prop"><dt>Source</dt><dd>{item.origin === "counselor" ? "Counselor's pick" : "Suggested for you"}</dd></div>}
             {item && <div className="prop"><dt>Deadline</dt><dd>{item.deadline}</dd></div>}
             <div className="prop"><dt>Offered</dt><dd>{c.offered || <span className="muted">Confirm the term in iGPS</span>}</dd></div>
@@ -729,9 +737,10 @@ function Composer({ profile, onBuilt, title, onCancel }: { profile: Profile; onB
 
 // ---- Profile ----
 
-function ProfilePanel({ profile, onRetake, onEditTaken, onStartOver, onEditAnswer }: {
-  profile: Profile; onRetake: () => void; onEditTaken: () => void; onStartOver?: () => void; onEditAnswer?: (questionId: string) => void;
+function ProfilePanel({ profile, onRetake, onEditTaken, onStartOver, onEditAnswer, onRename }: {
+  profile: Profile; onRetake: () => void; onEditTaken: () => void; onStartOver?: () => void; onEditAnswer?: (questionId: string) => void; onRename?: (name: string) => void;
 }) {
+  const [name, setName] = useState(profile.name ?? "");
   // [label, answer, quiz question id]; "taken" opens the classes-taken step.
   const rows: [string, string, string][] = [
     ["Year", profile.year, "year"], ["School", profile.school, "school"], ["Major", profile.major + (profile.minor ? `, ${profile.minor} minor` : ""), "major"],
@@ -746,6 +755,15 @@ function ProfilePanel({ profile, onRetake, onEditTaken, onStartOver, onEditAnswe
       <h1>Your answers</h1>
       <p className="muted small">Change any answer. New roadmaps use your updated answers; roadmaps you already built stay as they are.</p>
       <dl className="props">
+        {onRename && (
+          <div className="prop editable">
+            <dt><label htmlFor="pname">Name</label></dt>
+            <dd><input id="pname" className="inline-input" value={name} maxLength={60} placeholder="Add your name"
+              onChange={(e) => setName(e.target.value)} onBlur={() => { if (name.trim() !== (profile.name ?? "")) onRename(name); }}
+              onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} /></dd>
+            <span />
+          </div>
+        )}
         {rows.map(([k, v, id]) => (
           <div key={k} className="prop editable">
             <dt>{k}</dt>

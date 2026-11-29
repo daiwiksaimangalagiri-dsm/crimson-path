@@ -39,6 +39,9 @@ The lead found the stacked page overwhelming and asked for a collapsible chat pa
 ### Decision: Fill the page
 The lead found too much empty space. Views dropped their 1000px caps, and the Semesters view gained an at-a-glance column (all semesters, credits, GenEd areas) beside the classes, using a container query on the content area so it moves below the list whenever the details panel or a small screen leaves too little room. Rows show each class's reason under its title, and Progress adds a semester-by-semester credit chart. The Credits and GenEd cards are shared between Semesters and Progress.
 
+### Decision: Final polish, from a short review panel
+For the last pass the lead asked for a name field, a "why it helps" panel, and less monotone color without overdoing it. Design, student, accessibility, engineering and product views agreed on: IU Cream (#f4f1ea, warmed) for the sidebar and the welcome panel; one muted hue per GenEd area so color carries meaning (always with the area's name, dark text on light tints); a faint crimson glow behind the welcome screen; colored icons in the Progress stats. The name is optional, lives on the welcome screen so the quiz stays at 16 questions, and shows as an initials badge in the sidebar. Print or save as PDF reuses the existing print styles as a stand-in for the unbuilt export (task group 6 of the rebuild change). The project's CLAUDE.md got its check commands, request path and file map.
+
 ## Risks / Trade-offs
 
 - [Model download blocked or slow] → keyword matching takes over, logged as `matcher_fallback`.

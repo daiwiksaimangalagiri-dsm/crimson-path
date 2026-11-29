@@ -46,7 +46,7 @@ export function Assistant({ built, profile, onReply, inputRef }: {
         : (
           <>
             <ol className="as-lines" ref={list} aria-live="polite">
-              {lines.length === 0 && <li className="as-empty">Ask a question or say what to change. Every change saves to this roadmap.</li>}
+              {lines.length === 0 && <li className="as-empty">{profile.name ? `Hi ${profile.name}. ` : ""}Ask a question or say what to change. Every change saves to this roadmap.</li>}
               {lines.map((l, n) => <li key={n} className={`as-line ${l.role} ${l.kind ?? ""}`}>{l.text}</li>)}
             </ol>
             <div className="as-quick">

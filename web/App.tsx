@@ -24,6 +24,7 @@ export function App() {
   const [step, setStep] = useState<Step>(() => (isFresh || !profile ? "welcome" : profile.takenDone ? "plan" : "taken"));
   const [question, setQuestion] = useState(0);
   const [isBlank, setIsBlank] = useState(isFresh);
+  const [name, setName] = useState(isFresh ? "" : profile?.name ?? "");
 
   const go = (next: Step, p: Profile | null = profile) => {
     if (p) saveProfile(p);
@@ -37,7 +38,8 @@ export function App() {
   };
 
   if (step === "plan" && profile) {
-    return <Planner profile={profile} onRetake={() => editAnswer("year")} onEditTaken={() => go("taken")} onStartOver={() => { setIsBlank(false); setQuestion(0); go("welcome"); }} onEditAnswer={editAnswer} />;
+    return <Planner profile={profile} onRetake={() => editAnswer("year")} onEditTaken={() => go("taken")} onStartOver={() => { setIsBlank(false); setQuestion(0); go("welcome"); }} onEditAnswer={editAnswer}
+      onRename={(n) => { setName(n); go("plan", { ...profile, name: n.trim() || undefined }); }} />;
   }
 
   return (
@@ -55,10 +57,17 @@ export function App() {
           </ol>
         )}
       </header>
-      {step === "welcome" && <Welcome onStart={() => { setQuestion(0); go("quiz"); }} />}
+      {step === "welcome" && (
+        <Welcome initialName={name} onStart={(n) => {
+          setName(n);
+          setQuestion(0);
+          // Returning students keep their answers; the name updates right away.
+          go("quiz", profile && !isBlank ? { ...profile, name: n || undefined } : profile);
+        }} />
+      )}
       {step === "quiz" && (
-        <Quiz initial={isBlank ? null : profile} start={question} onDone={(p) => { setIsBlank(false); go("taken", p); }}
-          onSave={!isBlank && profile?.takenDone ? (p) => go("plan", { ...p, takenDone: true }) : undefined} />
+        <Quiz initial={isBlank ? null : profile} start={question} onDone={(p) => { setIsBlank(false); go("taken", { ...p, name: name || undefined }); }}
+          onSave={!isBlank && profile?.takenDone ? (p) => go("plan", { ...p, name: name || undefined, takenDone: true }) : undefined} />
       )}
       {step === "taken" && profile && <Taken profile={profile} onBack={() => go("quiz")} onDone={(p) => go("plan", { ...p, takenDone: true })} />}
     </div>

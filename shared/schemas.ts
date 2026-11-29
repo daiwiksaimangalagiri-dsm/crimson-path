@@ -36,6 +36,8 @@ export const ProfileSchema = z.object({
   taken: z.array(z.string().max(20)).max(200).default([]),
   takenOther: z.array(z.string().max(20)).max(200).default([]),
   takenDone: z.boolean().optional(),
+  // Optional; only used to greet the student. Stays in their browser like every other answer.
+  name: z.string().trim().max(60).optional().catch(undefined),
 });
 export type Profile = z.infer<typeof ProfileSchema>;
 

@@ -11,11 +11,13 @@ async function shot(page: Page, name: string) {
 }
 
 test("quiz, classes taken, build, chat change, saved roadmap", async ({ page }) => {
+  test.setTimeout(90_000); // one long walk through the whole app, with screenshots at two sizes
   await page.route("**/huggingface.co/**", (r) => r.abort());
   await page.goto("/");
 
+  await page.getByRole("textbox", { name: /What should we call you/ }).fill("Maya");
   await shot(page, "0-welcome");
-  await page.getByRole("button", { name: "Start" }).click();
+  await page.getByRole("button", { name: /^Start/ }).click();
   await page.getByRole("button", { name: "Next" }).click();
   await expect(page.getByRole("alert")).toHaveText("Pick one to continue.");
   await page.getByRole("button", { name: "Sophomore" }).click();
@@ -55,6 +57,7 @@ test("quiz, classes taken, build, chat change, saved roadmap", async ({ page }) 
   await shot(page, "2-taken");
   await page.getByRole("button", { name: "Continue" }).click();
 
+  await expect(page.getByRole("heading", { name: "Maya, build your first roadmap" })).toBeVisible();
   await shot(page, "3-empty");
   await page.getByRole("button", { name: "Try sample notes" }).click();
   await page.getByRole("button", { name: /^Build my roadmap/ }).click();

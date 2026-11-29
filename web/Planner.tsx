@@ -360,6 +360,7 @@ function SemestersView({ built, profile, term, selected, onTerm, onSelect, onPro
   };
 
   return (
+    <div className="sem-layout">
     <div className="semesters">
       <div className="term-strip" role="tablist" aria-label="Semesters" onKeyDown={onKey}>
         {plan.semesters.map((t, i) => {
@@ -390,7 +391,7 @@ function SemestersView({ built, profile, term, selected, onTerm, onSelect, onPro
                   <button type="button" className={`row${selected === it.code ? " sel" : ""}`} onClick={() => onSelect(it.code)}>
                     <i className={`dot ${it.origin === "counselor" ? "c" : "s"}`} aria-label={it.origin === "counselor" ? "Counselor's pick" : "Suggested for you"} />
                     <span className="code">{it.code}</span>
-                    <span className="r-title cap">{it.name.toLowerCase()}</span>
+                    <span className="r-main"><span className="r-title cap">{it.name.toLowerCase()}</span><span className="r-why">{it.reason}</span></span>
                     <span className="r-tags">{it.gened.map((g) => <em key={g}>{g}</em>)}</span>
                     <span className="r-cr">{it.credits} cr</span>
                   </button>
@@ -413,12 +414,41 @@ function SemestersView({ built, profile, term, selected, onTerm, onSelect, onPro
         )}
       </footer>
     </div>
+    <aside className="sem-aside" aria-label="Plan at a glance">
+      <TimelineCard plan={plan} target={target} current={current.term} onTerm={onTerm} />
+      <CreditsCard built={built} profile={profile} />
+      <GenEdCard built={built} profile={profile} compact />
+    </aside>
+    </div>
+  );
+}
+
+// Every semester at a glance: credits against the target, with the open one marked.
+function TimelineCard({ plan, target, current, onTerm }: { plan: Plan; target: number; current: string; onTerm: (t: string) => void }) {
+  return (
+    <section className="card">
+      <h2 className="card-title">All semesters</h2>
+      <ul className="timeline">
+        {plan.semesters.map((t) => {
+          const cr = creditsIn(t.items);
+          return (
+            <li key={t.term}>
+              <button type="button" className={t.term === current ? "on" : ""} onClick={() => onTerm(t.term)}>
+                <span>{t.term}</span>
+                <span className="tl-bar" aria-hidden="true"><i style={{ width: `${Math.min(cr / target, 1) * 100}%` }} className={cr > target ? "over" : ""} /></span>
+                <span className="tl-cr">{cr} cr, {t.items.length} {t.items.length === 1 ? "class" : "classes"}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 
 // ---- Progress ----
 
-function ProgressView({ built, profile }: { built: Built; profile: Profile }) {
+function CreditsCard({ built, profile }: { built: Built; profile: Profile }) {
   const { plan, mode } = built;
   const all = plan.semesters.flatMap((t) => t.items);
   const nC = all.filter((i) => i.origin === "counselor").length;
@@ -426,42 +456,54 @@ function ProgressView({ built, profile }: { built: Built; profile: Profile }) {
   const nd = nextDeadline(plan, new Date());
   const pct = (n: number) => `${Math.min((n / DEGREE_CREDITS) * 100, 100)}%`;
   return (
-    <div className="progress-view">
-      <section className="card">
-        <h2 className="card-title">Credits</h2>
-        <p className="big"><b>{Math.round(prog.taken + prog.planned)}</b><span className="muted"> of {DEGREE_CREDITS}</span></p>
-        <div className="bar" aria-label={`${prog.taken} credits so far and ${prog.planned} planned, of ${DEGREE_CREDITS}`}>
-          <i className="taken" style={{ width: pct(prog.taken) }} /><i className="planned" style={{ width: pct(prog.planned) }} />
-        </div>
-        <p className="keys">
-          <span><i className="key taken" />{prog.taken} so far</span>
-          <span><i className="key planned" />{prog.planned} planned</span>
-          {prog.left !== null && <span className="muted">{prog.left} {prog.left === 1 ? "semester" : "semesters"} until {profile.gradTerm}</span>}
-        </p>
-        <dl className="stats">
-          <div><dt>Classes</dt><dd>{all.length}</dd></div>
-          {mode === "notes" && <div><dt>Counselor's picks</dt><dd>{nC}</dd></div>}
-          <div><dt>Suggested</dt><dd>{all.length - nC}</dd></div>
-          <div><dt>{nd ? `Days until ${nd.label}` : "Next deadline"}</dt><dd>{nd ? nd.days : "–"}</dd></div>
-        </dl>
-      </section>
+    <section className="card">
+      <h2 className="card-title">Credits</h2>
+      <p className="big"><b>{Math.round(prog.taken + prog.planned)}</b><span className="muted"> of {DEGREE_CREDITS}</span></p>
+      <div className="bar" aria-label={`${prog.taken} credits so far and ${prog.planned} planned, of ${DEGREE_CREDITS}`}>
+        <i className="taken" style={{ width: pct(prog.taken) }} /><i className="planned" style={{ width: pct(prog.planned) }} />
+      </div>
+      <p className="keys">
+        <span><i className="key taken" />{prog.taken} so far</span>
+        <span><i className="key planned" />{prog.planned} planned</span>
+        {prog.left !== null && <span className="muted">{prog.left} {prog.left === 1 ? "semester" : "semesters"} until {profile.gradTerm}</span>}
+      </p>
+      <dl className="stats">
+        <div><dt>Classes</dt><dd>{all.length}</dd></div>
+        {mode === "notes" && <div><dt>Counselor's picks</dt><dd>{nC}</dd></div>}
+        <div><dt>Suggested</dt><dd>{all.length - nC}</dd></div>
+        <div><dt>{nd ? `Days until ${nd.label}` : "Next deadline"}</dt><dd>{nd ? nd.days : "–"}</dd></div>
+      </dl>
+    </section>
+  );
+}
 
-      <section className="card" aria-label="GenEd areas covered">
-        <h2 className="card-title">GenEd areas</h2>
-        <ul className="list">
-          {genedCoverage(plan, profile).map((g) => {
-            const has = g.done || g.taken + g.planned > 0;
-            const status = g.done ? "done before IU" : g.taken + g.planned ? [g.taken && `${g.taken} taken`, g.planned && `${g.planned} planned`].filter(Boolean).join(", ") : g.skipped ? "skipped, no language classes" : "none yet";
-            return (
-              <li key={g.area} className={has ? "has" : ""}>
-                <Icon name={g.done || g.taken ? "checkCircle" : g.planned ? "halfCircle" : "circle"} />
-                <span>{g.area}</span><span className="muted">{status}</span>
-              </li>
-            );
-          })}
-        </ul>
-        <p className="foot-note">From IU Bloomington's 2026–27 approved GenEd list. Check your exact requirements with your advisor.</p>
-      </section>
+function GenEdCard({ built, profile, compact = false }: { built: Built; profile: Profile; compact?: boolean }) {
+  return (
+    <section className="card" aria-label="GenEd areas covered">
+      <h2 className="card-title">GenEd areas</h2>
+      <ul className="list">
+        {genedCoverage(built.plan, profile).map((g) => {
+          const has = g.done || g.taken + g.planned > 0;
+          const status = g.done ? "done before IU" : g.taken + g.planned ? [g.taken && `${g.taken} taken`, g.planned && `${g.planned} planned`].filter(Boolean).join(", ") : g.skipped ? "skipped, no language classes" : "none yet";
+          return (
+            <li key={g.area} className={has ? "has" : ""}>
+              <Icon name={g.done || g.taken ? "checkCircle" : g.planned ? "halfCircle" : "circle"} />
+              <span>{g.area}</span><span className="muted">{status}</span>
+            </li>
+          );
+        })}
+      </ul>
+      {!compact && <p className="foot-note">From IU Bloomington's 2026–27 approved GenEd list. Check your exact requirements with your advisor.</p>}
+    </section>
+  );
+}
+
+function ProgressView({ built, profile }: { built: Built; profile: Profile }) {
+  const { plan, mode } = built;
+  return (
+    <div className="progress-view">
+      <CreditsCard built={built} profile={profile} />
+      <GenEdCard built={built} profile={profile} />
 
       {plan.ask_advisor.length > 0 && (
         <section className="card">
@@ -478,6 +520,22 @@ function ProgressView({ built, profile }: { built: Built; profile: Profile }) {
           <ul className="list plain">{plan.suggestions.map((s) => <li key={s}><Icon name="notes" /><span>{s}</span></li>)}</ul>
         </section>
       )}
+
+      <section className="card">
+        <h2 className="card-title">Semester by semester</h2>
+        <ul className="timeline static">
+          {plan.semesters.map((t) => {
+            const cr = creditsIn(t.items);
+            return (
+              <li key={t.term}>
+                <span>{t.term}</span>
+                <span className="tl-bar" aria-hidden="true"><i style={{ width: `${Math.min(cr / targetOf(profile), 1) * 100}%` }} className={cr > targetOf(profile) ? "over" : ""} /></span>
+                <span className="tl-cr">{cr} cr</span>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
       <p className="foot-note">CrimsonPath plans from {catalog.courses.length.toLocaleString()} IU Bloomington courses, in your browser. Confirm when a class is offered in iGPS, and check your plan with your academic advisor.</p>
     </div>
   );

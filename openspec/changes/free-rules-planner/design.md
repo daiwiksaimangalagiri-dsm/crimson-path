@@ -36,6 +36,9 @@ The first radial version crowded labels and couldn't fit course titles, so the m
 ### Decision: App shell in the style of 2026 work tools
 The lead found the stacked page overwhelming and asked for a collapsible chat panel, smooth transitions, a map that fits on screen, breadcrumbs, and Linear-style minimal type and icons. Following Linear's 2026 refresh (dimmer sidebar so content leads, compact tabs, softer separators) and the 2026 pattern of an assistant you open and dismiss plus a ⌘K menu, the page became a three-column grid: sidebar (288px, or a 52px rail), main view, and a 344px details panel that slides in by animating `grid-template-columns`. The plan, map and progress moved into separate views so each screen has one job. Icons are hand-drawn inline SVG on a 24px grid at 1.6 stroke (`web/icons.tsx`) rather than a package. Inter replaces Libre Franklin. View changes use `document.startViewTransition` with `flushSync`, falling back to an instant change. The whole map became a mind map centered on the student (balanced left and right) scaled to fit, since a one-sided tree couldn't fit; map state moved into `useCourseMap` so the breadcrumb and details panel share it. Sources: linear.app/changelog/2026-03-12-ui-refresh, linear.app/now/behind-the-latest-design-refresh.
 
+### Decision: Fill the page
+The lead found too much empty space. Views dropped their 1000px caps, and the Semesters view gained an at-a-glance column (all semesters, credits, GenEd areas) beside the classes, using a container query on the content area so it moves below the list whenever the details panel or a small screen leaves too little room. Rows show each class's reason under its title, and Progress adds a semester-by-semester credit chart. The Credits and GenEd cards are shared between Semesters and Progress.
+
 ## Risks / Trade-offs
 
 - [Model download blocked or slow] → keyword matching takes over, logged as `matcher_fallback`.

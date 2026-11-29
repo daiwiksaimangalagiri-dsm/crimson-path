@@ -87,7 +87,7 @@ The roadmap SHALL sit in an app shell with a left sidebar, a top bar, the curren
 - **THEN** the sidebar is hidden behind a menu button, and selecting a class opens a bottom sheet
 
 ### Requirement: Semesters show as tabs
-The Semesters view SHALL show the roadmap one semester at a time, with a tab for each semester that shows its credits and a load meter against the student's target. The first semester SHALL open by default; a chat change SHALL open the semester it changed. Tabs SHALL work with the arrow, Home and End keys. Classes SHALL show as compact rows with code, title, GenEd tags and credits. A count of advisor questions SHALL link to the Progress view. Printing SHALL show every semester.
+The Semesters view SHALL show the roadmap one semester at a time, with a tab for each semester that shows its credits and a load meter against the student's target. The first semester SHALL open by default; a chat change SHALL open the semester it changed. Tabs SHALL work with the arrow, Home and End keys. Classes SHALL show as rows with code, title, the reason it was planned, GenEd tags and credits. Views SHALL use the full width of the page. When there is room (880px of content or more), a column beside the classes SHALL show every semester with its credits against the target (selecting one opens it), credit progress and GenEd coverage; on narrower screens that column SHALL move below the classes. A count of advisor questions SHALL link to the Progress view. Printing SHALL show every semester.
 
 #### Scenario: Pick a semester
 - **WHEN** the student selects the Fall 2028 tab
@@ -96,6 +96,10 @@ The Semesters view SHALL show the roadmap one semester at a time, with a tab for
 #### Scenario: Chat adds a class
 - **WHEN** the student types "add a photography class in fall 2027"
 - **THEN** the Fall 2027 tab opens and shows the new class
+
+#### Scenario: Wide screen
+- **WHEN** the sidebar is collapsed on a 1280px screen
+- **THEN** the classes and the All semesters, Credits and GenEd areas column fill the width, and each class shows why it was planned
 
 #### Scenario: Over the target
 - **WHEN** a semester's credits exceed the student's target

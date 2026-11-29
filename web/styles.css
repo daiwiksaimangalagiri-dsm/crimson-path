@@ -235,15 +235,29 @@ label, .label { display: grid; gap: 6px; font-weight: 500; font-size: 12.5px; co
 .tb-search { display: inline-flex; align-items: center; gap: 8px; height: 28px; padding: 0 5px 0 9px; border: 1px solid var(--line-2); border-radius: var(--r); background: var(--raised); color: var(--text-3); font-size: 12.5px; box-shadow: var(--shadow); }
 .tb-search:hover { color: var(--text-2); }
 .only-narrow { display: none; }
-.content { flex: 1; min-height: 0; overflow: auto; padding: 22px 28px 40px; display: flex; flex-direction: column; view-transition-name: content; }
+.content { flex: 1; min-height: 0; overflow: auto; padding: 22px 28px 32px; display: flex; flex-direction: column; view-transition-name: content; container-type: inline-size; }
 .empty-wrap { display: grid; justify-items: center; padding: 6vh 0; }
-.page-head { margin-bottom: 18px; max-width: 900px; }
+.page-head { margin-bottom: 16px; }
 .page-title { font-size: 18px; font-weight: 600; letter-spacing: -0.02em; padding: 2px 6px; margin-left: -7px; border-color: transparent; background: transparent; box-shadow: none; }
 .page-title:hover { border-color: var(--line-2); }
-.page-sub { color: var(--text-2); max-width: 80ch; margin-top: 2px; }
+.page-sub { color: var(--text-2); max-width: 110ch; margin-top: 2px; }
 
 /* Semesters */
-.semesters { max-width: 1000px; }
+/* Semesters fill the page: classes on the left, the plan at a glance on the right when there's room. */
+.sem-layout { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+@container (min-width: 880px) { .sem-layout { grid-template-columns: minmax(0, 1fr) 300px; } }
+@container (min-width: 1200px) { .sem-layout { grid-template-columns: minmax(0, 1fr) 340px; } }
+.semesters { min-width: 0; }
+.sem-aside { display: grid; gap: 12px; }
+.sem-aside .stats { grid-template-columns: 1fr 1fr; }
+.timeline { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.timeline button, .timeline.static li { width: 100%; display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 30px; padding: 0 6px; border: 0; border-radius: 5px; background: none; text-align: left; color: var(--text-2); }
+.timeline button:hover { background: var(--hover); color: var(--text); }
+.timeline button.on { background: var(--accent-soft); color: var(--text); font-weight: 500; }
+.tl-bar { height: 4px; border-radius: 4px; background: var(--line-2); overflow: hidden; }
+.tl-bar i { display: block; height: 100%; background: var(--accent); border-radius: 4px; transition: width 0.4s var(--ease); }
+.tl-bar i.over { background: var(--warn); }
+.tl-cr { font-size: 12px; color: var(--text-3); white-space: nowrap; }
 .term-strip { display: flex; gap: 4px; overflow-x: auto; padding: 1px 1px 3px; margin-bottom: 12px; scrollbar-width: none; }
 .term-strip button { flex: none; display: grid; grid-template-columns: auto auto; align-items: baseline; column-gap: 8px; padding: 6px 10px 7px; border: 1px solid transparent; border-radius: var(--r); background: none; color: var(--text-2); font-weight: 500; transition: background 0.12s, color 0.12s; }
 .term-strip button:hover { background: var(--hover); color: var(--text); }
@@ -259,11 +273,13 @@ label, .label { display: grid; gap: 6px; font-weight: 500; font-size: 12.5px; co
 .g-load { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; color: var(--text-2); }
 .g-load.over { color: var(--warn); }
 .rows { list-style: none; margin: 0; padding: 4px; }
-.row { width: 100%; display: grid; grid-template-columns: 10px 84px minmax(0, 1fr) auto 40px; align-items: center; gap: 12px; height: 36px; padding: 0 10px; border: 0; border-radius: var(--r); background: none; text-align: left; transition: background 0.1s; }
+.row { width: 100%; display: grid; grid-template-columns: 10px 84px minmax(0, 1fr) auto 40px; align-items: center; gap: 12px; min-height: 52px; padding: 7px 10px; border: 0; border-radius: var(--r); background: none; text-align: left; transition: background 0.1s; }
 .row:hover { background: var(--hover); }
 .row.sel { background: var(--accent-soft); }
 .row .code { font-weight: 500; white-space: nowrap; }
-.r-title { color: var(--text-2); min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.r-main { display: grid; min-width: 0; }
+.r-title { color: var(--text); min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.r-why { font-size: 12px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .r-tags { display: flex; gap: 4px; }
 .r-tags em { font-style: normal; font-size: 11px; font-weight: 500; padding: 1px 6px; border: 1px solid var(--line-2); border-radius: 4px; color: var(--text-2); white-space: nowrap; }
 .r-cr { color: var(--text-3); font-size: 12px; text-align: right; }
@@ -278,7 +294,7 @@ label, .label { display: grid; gap: 6px; font-weight: 500; font-size: 12.5px; co
 .empty-note { color: var(--text-2); padding: 24px 0; }
 
 /* Progress */
-.progress-view { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; max-width: 1000px; align-items: start; }
+.progress-view { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; align-items: start; }
 .card { background: var(--raised); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 14px 16px; box-shadow: var(--shadow); }
 .card-title { font-size: 12.5px; color: var(--text-2); margin-bottom: 10px; }
 .big { font-size: 26px; letter-spacing: -0.03em; margin-bottom: 8px; }
@@ -419,6 +435,7 @@ label, .label { display: grid; gap: 6px; font-weight: 500; font-size: 12.5px; co
   .ins-body { width: auto; max-height: 72vh; }
   .content { padding: 16px 14px 32px; }
   .row { grid-template-columns: 8px 76px minmax(0, 1fr) 36px; gap: 10px; }
+  .r-why { white-space: normal; }
   .r-tags { display: none; }
   .crumbs button, .crumbs span { max-width: 140px; }
   .crumbs li { flex: 0 1 auto; min-width: 0; }

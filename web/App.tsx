@@ -19,7 +19,7 @@ export function App() {
     window.scrollTo?.(0, 0);
   };
 
-  if (step === "plan" && profile) return <Planner profile={profile} onRetake={() => go("quiz")} onEditTaken={() => go("taken")} />;
+  if (step === "plan" && profile) return <Planner profile={profile} onRetake={() => go("quiz")} onEditTaken={() => go("taken")} onStartOver={() => go("welcome")} />;
 
   return (
     <div className="flow">

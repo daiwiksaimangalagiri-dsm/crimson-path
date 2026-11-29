@@ -91,7 +91,7 @@ function changedTerm(before: Plan, after: Plan): string | undefined {
   return after.semesters.find((t) => sig(t) !== sig(before.semesters.find((x) => x.term === t.term)))?.term;
 }
 
-export function Planner({ profile, onRetake, onEditTaken }: { profile: Profile; onRetake: () => void; onEditTaken: () => void }) {
+export function Planner({ profile, onRetake, onEditTaken, onStartOver }: { profile: Profile; onRetake: () => void; onEditTaken: () => void; onStartOver?: () => void }) {
   const [saved, setSaved] = useState<Built[]>(listSavedRoadmaps);
   const [built, setBuilt] = useState<Built | null>(() => saved[0] ?? null);
   const [view, setView] = useState<View>("semesters");
@@ -161,6 +161,7 @@ export function Planner({ profile, onRetake, onEditTaken }: { profile: Profile; 
     { id: "profile", label: "Your profile", group: "Actions", icon: "user", keywords: "quiz answers", run: () => setModal("profile") },
     { id: "retake", label: "Retake the quiz", group: "Actions", icon: "undo", keywords: "profile questions", run: onRetake },
     { id: "taken", label: "Edit classes taken", group: "Actions", icon: "list", run: onEditTaken },
+    ...(onStartOver ? [{ id: "start", label: "Start over from the welcome screen", group: "Actions", icon: "arrowRight" as const, keywords: "beginning intro home quiz", run: onStartOver }] : []),
     ...saved.map((r) => ({ id: `open-${r.id}`, label: r.name || "Untitled roadmap", group: "Roadmaps", icon: "route" as const, run: () => open(r) })),
   ];
 
@@ -204,7 +205,7 @@ export function Planner({ profile, onRetake, onEditTaken }: { profile: Profile; 
       )}
       {modal === "profile" && (
         <Modal label="Your profile" onClose={() => setModal(null)}>
-          <ProfilePanel profile={profile} onRetake={onRetake} onEditTaken={onEditTaken} />
+          <ProfilePanel profile={profile} onRetake={onRetake} onEditTaken={onEditTaken} onStartOver={onStartOver} />
         </Modal>
       )}
       {modal === "commands" && <CommandMenu commands={commands} onClose={() => setModal(null)} />}
@@ -666,7 +667,7 @@ function Composer({ profile, onBuilt, title, onCancel }: { profile: Profile; onB
 
 // ---- Profile ----
 
-function ProfilePanel({ profile, onRetake, onEditTaken }: { profile: Profile; onRetake: () => void; onEditTaken: () => void }) {
+function ProfilePanel({ profile, onRetake, onEditTaken, onStartOver }: { profile: Profile; onRetake: () => void; onEditTaken: () => void; onStartOver?: () => void }) {
   const rows: [string, string][] = [
     ["Year", profile.year], ["Major", profile.major + (profile.minor ? `, ${profile.minor} minor` : "")], ["Graduating", profile.gradTerm],
     ["Credit brought in", profile.priorCredits], ["GenEd done", profile.genedDone.join(", ") || "None yet"], ["Interests", profile.interests.join(", ")],
@@ -679,7 +680,10 @@ function ProfilePanel({ profile, onRetake, onEditTaken }: { profile: Profile; on
       <h1>Your profile</h1>
       <dl className="props">{rows.map(([k, v]) => <div key={k} className="prop"><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
       {profile.extra && <p className="muted small">{profile.extra}</p>}
+      <p className="muted small">Your answers and roadmaps stay saved in this browser, so CrimsonPath opens straight to your roadmap. Start over to walk through the welcome screen, quiz and classes taken again.</p>
       <div className="composer-actions">
+        {onStartOver && <button type="button" className="btn ghost" onClick={onStartOver}><Icon name="arrowRight" />Start over</button>}
+        <span className="spacer" />
         <button type="button" className="btn" onClick={onEditTaken}><Icon name="list" />Edit classes taken</button>
         <button type="button" className="btn primary" onClick={onRetake}><Icon name="undo" />Retake quiz</button>
       </div>

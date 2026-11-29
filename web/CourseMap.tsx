@@ -240,7 +240,7 @@ export function CourseMapView({ cm, profile, selected, onSelect }: { cm: CourseM
               const more = !root ? descendants(map, n.code) : 0;
               return (
                 <button key={b.id} type="button" style={style}
-                  className={`mnode${n.picked ? " picked" : ""}${b.focus ? " focus" : ""}${selected === n.code ? " sel" : ""}${n.parent === "counselor" ? " c" : ""}`}
+                  className={`mnode${n.picked ? " picked" : ""}${b.focus ? " focus" : ""}${selected === n.code ? " sel" : ""}${n.parent === "counselor" ? " c" : " s"}`}
                   aria-pressed={n.picked} aria-label={`${n.code} ${c.title.toLowerCase()}, ${n.picked ? "picked" : "not picked"}`}
                   onClick={() => { cm.choose(n.code); onSelect(n.code); }}>
                   <span className="m-top">
@@ -255,7 +255,7 @@ export function CourseMapView({ cm, profile, selected, onSelect }: { cm: CourseM
           </div>
         </div>
       </div>
-      <p className="map-legend muted"><span><i className="lg c" />Counselor's pick</span><span><i className="lg p" />Picked</span>{!root && <span><em className="more">+3</em> grew from it, select to open</span>}</p>
+      <p className="map-legend muted"><span><i className="lg c" />Counselor's pick</span><span><i className="lg s" />Suggested for you</span><span><i className="lg p" />Picked</span>{!root && <span><em className="more">+3</em> grew from it, select to open</span>}</p>
     </div>
   );
 }

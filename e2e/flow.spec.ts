@@ -112,6 +112,16 @@ test("quiz, classes taken, build, chat change, saved roadmap", async ({ page }) 
   await expect(page.getByText(/^Added .* to Fall 2027\.$/)).toBeVisible();
   await shot(page, "6-saved");
 
+  // The beginning is one click away: profile, Start over, then the quiz keeps earlier answers.
+  await page.getByRole("button", { name: "Your profile" }).click();
+  await page.getByRole("button", { name: "Start over" }).click();
+  await expect(page.getByRole("heading", { name: "Plan every semester until graduation." })).toBeVisible();
+  await page.getByRole("button", { name: /^Start/ }).click();
+  await expect(page.getByRole("group", { name: "What year are you?" }).getByRole("button", { name: "Sophomore" })).toHaveAttribute("aria-pressed", "true");
+  for (let i = 0; i < 16; i++) await page.getByRole("button", { name: /^(Next|Continue)$/ }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("textbox", { name: "Roadmap name" })).toHaveValue("UX plan with a lighter fall");
+
   // Phones: the sidebar opens as a drawer.
   await page.setViewportSize({ width: 375, height: 812 });
   await page.getByRole("button", { name: "Open menu" }).click();

@@ -109,6 +109,14 @@ describe("roadmap", () => {
     expect(screen.getByRole("heading", { name: "GenEd areas" })).toBeTruthy();
   });
 
+  it("goes back to the welcome screen from the profile", () => {
+    const onStartOver = vi.fn();
+    render(<Planner profile={profile} onRetake={vi.fn()} onEditTaken={vi.fn()} onStartOver={onStartOver} />);
+    click("Your profile");
+    click("Start over");
+    expect(onStartOver).toHaveBeenCalledOnce();
+  });
+
   it("counts days to the next dated deadline", () => {
     expect(nextDeadline(plan, new Date("2026-11-25T00:00:00"))?.days).toBe(47);
   });

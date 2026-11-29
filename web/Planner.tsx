@@ -420,7 +420,7 @@ function SemestersView({ built, profile, term, selected, onTerm, onSelect, onPro
     <aside className="sem-aside" aria-label="Plan at a glance">
       <TimelineCard plan={plan} target={target} current={current.term} onTerm={onTerm} />
       <CreditsCard built={built} profile={profile} />
-      <GenEdCard built={built} profile={profile} compact />
+      <GenEdCard built={built} profile={profile} />
     </aside>
     </div>
   );
@@ -480,65 +480,125 @@ function CreditsCard({ built, profile }: { built: Built; profile: Profile }) {
   );
 }
 
-function GenEdCard({ built, profile, compact = false }: { built: Built; profile: Profile; compact?: boolean }) {
+// GenEd areas with a status icon; shared by the Semesters sidebar card and the Progress view.
+function GenEdList({ built, profile }: { built: Built; profile: Profile }) {
+  return (
+    <ul className="list">
+      {genedCoverage(built.plan, profile).map((g) => {
+        const has = g.done || g.taken + g.planned > 0;
+        const status = g.done ? "done before IU" : g.taken + g.planned ? [g.taken && `${g.taken} taken`, g.planned && `${g.planned} planned`].filter(Boolean).join(", ") : g.skipped ? "skipped, no language classes" : "none yet";
+        return (
+          <li key={g.area} className={has ? "has" : ""}>
+            <Icon name={g.done || g.taken ? "checkCircle" : g.planned ? "halfCircle" : "circle"} />
+            <span>{g.area}</span><span className="muted">{status}</span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function GenEdCard({ built, profile }: { built: Built; profile: Profile }) {
   return (
     <section className="card" aria-label="GenEd areas covered">
       <h2 className="card-title">GenEd areas</h2>
-      <ul className="list">
-        {genedCoverage(built.plan, profile).map((g) => {
-          const has = g.done || g.taken + g.planned > 0;
-          const status = g.done ? "done before IU" : g.taken + g.planned ? [g.taken && `${g.taken} taken`, g.planned && `${g.planned} planned`].filter(Boolean).join(", ") : g.skipped ? "skipped, no language classes" : "none yet";
-          return (
-            <li key={g.area} className={has ? "has" : ""}>
-              <Icon name={g.done || g.taken ? "checkCircle" : g.planned ? "halfCircle" : "circle"} />
-              <span>{g.area}</span><span className="muted">{status}</span>
-            </li>
-          );
-        })}
-      </ul>
-      {!compact && <p className="foot-note">From IU Bloomington's 2026–27 approved GenEd list. Check your exact requirements with your advisor.</p>}
+      <GenEdList built={built} profile={profile} />
     </section>
   );
 }
 
+// One Progress section. Every section has the same shape, so new data only needs a new entry in `sections`.
+type ProgressSection = { id: string; title: string; icon: IconName; meta: string; wide?: boolean; body: ReactNode; note?: string };
+
 function ProgressView({ built, profile }: { built: Built; profile: Profile }) {
   const { plan, mode } = built;
+  const now = new Date();
+  const all = plan.semesters.flatMap((t) => t.items);
+  const nC = all.filter((i) => i.origin === "counselor").length;
+  const prog = progressOf(plan, profile, now);
+  const nd = nextDeadline(plan, now);
+  const target = targetOf(profile);
+  const gened = genedCoverage(plan, profile);
+  const covered = gened.filter((g) => g.done || g.taken + g.planned > 0).length;
+  const over = plan.semesters.filter((t) => creditsIn(t.items) > target).length;
+  const pct = (n: number) => `${Math.min((n / DEGREE_CREDITS) * 100, 100)}%`;
+
+  const stats: { label: string; value: string; sub?: string }[] = [
+    { label: "Credits", value: `${Math.round(prog.taken + prog.planned)}`, sub: `of ${DEGREE_CREDITS}` },
+    { label: "Classes planned", value: `${all.length}`, sub: mode === "notes" ? `${nC} from counselor` : undefined },
+    { label: "Semesters left", value: prog.left === null ? "–" : `${prog.left}`, sub: `until ${profile.gradTerm}` },
+    { label: "GenEd areas", value: `${covered}`, sub: `of ${gened.length} covered` },
+    { label: "Next deadline", value: nd ? `${nd.days}` : "–", sub: nd ? `days, ${nd.label}` : "none dated yet" },
+  ];
+
+  const sections: ProgressSection[] = [
+    {
+      id: "credits", title: "Credits by semester", icon: "calendar", wide: true,
+      meta: over ? `${over} over your ${target}-credit load` : `About ${target} a semester`,
+      body: (
+        <>
+          <div className="bar" aria-label={`${prog.taken} credits so far and ${prog.planned} planned, of ${DEGREE_CREDITS}`}>
+            <i className="taken" style={{ width: pct(prog.taken) }} /><i className="planned" style={{ width: pct(prog.planned) }} />
+          </div>
+          <p className="keys">
+            <span><i className="key taken" />{prog.taken} so far</span>
+            <span><i className="key planned" />{prog.planned} planned</span>
+            <span className="muted">{Math.max(DEGREE_CREDITS - prog.taken - prog.planned, 0)} still open</span>
+          </p>
+          <ul className="timeline static">
+            {plan.semesters.map((t) => {
+              const cr = creditsIn(t.items);
+              return (
+                <li key={t.term}>
+                  <span>{t.term}</span>
+                  <span className="tl-bar" aria-hidden="true"><i style={{ width: `${Math.min(cr / target, 1) * 100}%` }} className={cr > target ? "over" : ""} /></span>
+                  <span className="tl-cr">{cr} cr, {t.items.length} {t.items.length === 1 ? "class" : "classes"}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      ),
+    },
+    {
+      id: "gened", title: "GenEd areas", icon: "checkCircle", meta: `${covered} of ${gened.length} covered`,
+      body: <GenEdList built={built} profile={profile} />,
+      note: "From IU Bloomington's 2026–27 approved GenEd list. Check your exact requirements with your advisor.",
+    },
+    {
+      id: "advisor", title: "Ask your advisor", icon: "alert",
+      meta: plan.ask_advisor.length ? `${plan.ask_advisor.length} to check` : "Nothing to check",
+      body: plan.ask_advisor.length
+        ? <ul className="list advisor">{plan.ask_advisor.map((a) => <li key={a.need + a.why}><Icon name="alert" /><span><b>{a.need}</b><span className="muted">{a.why}</span></span></li>)}</ul>
+        : <p className="empty-line">Every class in this plan is in IU's catalog, and nothing needs a second look.</p>,
+    },
+    {
+      id: "notes", title: mode === "interests" ? "What you're interested in" : "What your counselor suggested", icon: "notes",
+      meta: plan.suggestions.length ? `${plan.suggestions.length} ${plan.suggestions.length === 1 ? "point" : "points"}` : "None",
+      body: plan.suggestions.length
+        ? <ul className="list plain">{plan.suggestions.map((s) => <li key={s}><Icon name="notes" /><span>{s}</span></li>)}</ul>
+        : <p className="empty-line">No suggestions were picked out of the text this roadmap was built from.</p>,
+    },
+  ];
+
   return (
     <div className="progress-view">
-      <CreditsCard built={built} profile={profile} />
-      <GenEdCard built={built} profile={profile} />
-
-      {plan.ask_advisor.length > 0 && (
-        <section className="card">
-          <h2 className="card-title">Ask your advisor</h2>
-          <ul className="list advisor">
-            {plan.ask_advisor.map((a) => <li key={a.need + a.why}><Icon name="alert" /><span><b>{a.need}</b><span className="muted">{a.why}</span></span></li>)}
-          </ul>
-        </section>
-      )}
-
-      {plan.suggestions.length > 0 && (
-        <section className="card">
-          <h2 className="card-title">{mode === "interests" ? "What you're interested in" : "What your counselor suggested"}</h2>
-          <ul className="list plain">{plan.suggestions.map((s) => <li key={s}><Icon name="notes" /><span>{s}</span></li>)}</ul>
-        </section>
-      )}
-
-      <section className="card">
-        <h2 className="card-title">Semester by semester</h2>
-        <ul className="timeline static">
-          {plan.semesters.map((t) => {
-            const cr = creditsIn(t.items);
-            return (
-              <li key={t.term}>
-                <span>{t.term}</span>
-                <span className="tl-bar" aria-hidden="true"><i style={{ width: `${Math.min(cr / targetOf(profile), 1) * 100}%` }} className={cr > targetOf(profile) ? "over" : ""} /></span>
-                <span className="tl-cr">{cr} cr</span>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
+      <dl className="stat-strip">
+        {stats.map((s) => <div key={s.label}><dt>{s.label}</dt><dd><b>{s.value}</b>{s.sub && <span>{s.sub}</span>}</dd></div>)}
+      </dl>
+      <div className="sections">
+        {sections.map((s) => (
+          <section key={s.id} className={`card section${s.wide ? " wide" : ""}`} aria-labelledby={`sec-${s.id}`}>
+            <header className="sec-head">
+              <Icon name={s.icon} />
+              <h2 id={`sec-${s.id}`}>{s.title}</h2>
+              <span className="sec-meta">{s.meta}</span>
+            </header>
+            <div className="sec-body">{s.body}</div>
+            {s.note && <p className="foot-note">{s.note}</p>}
+          </section>
+        ))}
+      </div>
       <p className="foot-note">CrimsonPath plans from {catalog.courses.length.toLocaleString()} IU Bloomington courses, in your browser. Confirm when a class is offered in iGPS, and check your plan with your academic advisor.</p>
     </div>
   );

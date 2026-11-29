@@ -98,8 +98,9 @@ function ProgramPicker({ id, label, value, list, school, onChange, onEnter, auto
   );
 }
 
-export function Quiz({ initial, onDone }: { initial: Profile | null; onDone: (p: Profile) => void }) {
-  const [i, setI] = useState(0);
+// `start` opens the quiz at one question; `onSave` (returning students) saves and goes straight back to the roadmap.
+export function Quiz({ initial, onDone, start = 0, onSave }: { initial: Profile | null; onDone: (p: Profile) => void; start?: number; onSave?: (p: Profile) => void }) {
+  const [i, setI] = useState(() => Math.min(Math.max(start, 0), QUIZ.length - 1));
   const [d, setD] = useState<Draft>(() => toDraft(initial));
   const [err, setErr] = useState("");
   const q = QUIZ[i];
@@ -116,10 +117,21 @@ export function Quiz({ initial, onDone }: { initial: Profile | null; onDone: (p:
     if (m) return setErr(m);
     setErr("");
     if (i < QUIZ.length - 1) return setI(i + 1);
-    onDone(ProfileSchema.parse({
-      ...draft, genedDone: draft.genedDone.filter((x) => x !== NO_GENED), avoid: draft.avoid.filter((x) => x !== NO_AVOID), major: draft.major.trim(), minor: draft.minor.trim() || undefined, extra: draft.extra.trim() || undefined,
-      taken: initial?.taken ?? [], takenOther: initial?.takenOther ?? [],
-    }));
+    onDone(ProfileSchema.parse(toProfile(draft)));
+  };
+  const toProfile = (draft: Draft) => ({
+    ...initial, ...draft, genedDone: draft.genedDone.filter((x) => x !== NO_GENED), avoid: draft.avoid.filter((x) => x !== NO_AVOID), major: draft.major.trim(), minor: draft.minor.trim() || undefined, extra: draft.extra.trim() || undefined,
+    taken: initial?.taken ?? [], takenOther: initial?.takenOther ?? [],
+  });
+  const save = () => {
+    const m = missing(d);
+    if (m) return setErr(m);
+    const p = ProfileSchema.safeParse(toProfile(d));
+    if (!p.success) {
+      setErr("Answer every question before saving.");
+      return setI(Math.max(firstOpen, 0));
+    }
+    onSave?.(p.data);
   };
   const firstOpen = QUIZ.findIndex((x) => !answerOf(x, d) && x.kind !== "long");
 
@@ -211,7 +223,10 @@ export function Quiz({ initial, onDone }: { initial: Profile | null; onDone: (p:
         <p className="error" role="alert">{err}</p>
         <div className="nav">
           {i > 0 ? <button type="button" className="ghost" onClick={() => { setErr(""); setI(i - 1); }}>Back</button> : <span />}
-          <button type="button" className="primary" onClick={() => next()}>{i === QUIZ.length - 1 ? "Continue" : "Next"}</button>
+          <span className="nav-right">
+            {onSave && <button type="button" className="btn" onClick={save}>Save and return</button>}
+            <button type="button" className="primary" onClick={() => next()}>{i === QUIZ.length - 1 ? "Continue" : "Next"}</button>
+          </span>
         </div>
       </div>
     </main>

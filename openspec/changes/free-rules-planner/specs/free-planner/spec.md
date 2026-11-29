@@ -68,7 +68,7 @@ The system SHALL answer chat messages without AI: add a class on a topic or GenE
 - **THEN** the plan doesn't change and the reply lists the supported requests
 
 ### Requirement: App shell
-The roadmap SHALL sit in an app shell with a left sidebar, a top bar, the current view and a class details panel. The sidebar SHALL hold the roadmap switcher (saved roadmaps, delete, New roadmap), the views (Semesters, Course map, Progress), the assistant chat and the profile. The sidebar SHALL collapse to an icon rail with its toggle or the [ key, and remember that choice in the browser. The top bar SHALL show breadcrumbs for the roadmap, view and semester or course map path, the credits so far and planned out of 120, and a command menu (⌘K or Ctrl+K) that switches views, opens saved roadmaps and runs actions. Selecting a class SHALL open its details beside the view, with its semester (movable for planned classes), credits, GenEd areas, source, deadline, reason and description, and its actions. The 1, 2 and 3 keys SHALL switch views and Escape SHALL close the top layer. View changes SHALL animate where the browser supports view transitions, and every animation SHALL stop when the student asks for reduced motion. On narrow screens the sidebar SHALL open as a drawer from a menu button and class details as a bottom sheet. With no roadmap yet, the view SHALL show the roadmap composer; New roadmap SHALL open it in a dialog. Counselor's picks SHALL be marked in IU Crimson and suggested classes in blue everywhere they appear (semester rows, course map cards, legends). The profile dialog and the command menu SHALL offer Start over, which returns to the welcome screen with every answer and roadmap kept.
+The roadmap SHALL sit in an app shell with a left sidebar, a top bar, the current view and a class details panel. The sidebar SHALL hold the roadmap switcher (saved roadmaps, delete, New roadmap), the views (Semesters, Course map, Progress), the assistant chat and the profile. The sidebar SHALL collapse to an icon rail with its toggle or the [ key, and remember that choice in the browser. The top bar SHALL show breadcrumbs for the roadmap, view and semester or course map path, the credits so far and planned out of 120, and a command menu (⌘K or Ctrl+K) that switches views, opens saved roadmaps and runs actions. Selecting a class SHALL open its details beside the view, with its semester (movable for planned classes), credits, GenEd areas, source, deadline, reason and description, and its actions. The 1, 2 and 3 keys SHALL switch views and Escape SHALL close the top layer. View changes SHALL animate where the browser supports view transitions, and every animation SHALL stop when the student asks for reduced motion. On narrow screens the sidebar SHALL open as a drawer from a menu button and class details as a bottom sheet. With no roadmap yet, the view SHALL show the roadmap composer; New roadmap SHALL open it in a dialog. Counselor's picks SHALL be marked in IU Crimson and suggested classes in blue everywhere they appear (semester rows, course map cards, legends). The profile dialog (Your answers) SHALL list every quiz answer with an Edit button that opens the quiz at that question (classes taken opens the classes-taken step); while editing, Save and return SHALL save and go straight back to the roadmap. Saved roadmaps keep the plans they were built with; new roadmaps use the updated answers. The profile dialog and the command menu SHALL offer Start over, which returns to the welcome screen with every answer and roadmap kept. Opening the site with `?start` SHALL show the welcome screen and a blank quiz, removing `?start` from the address so a reload doesn't restart; saved answers and roadmaps stay until the new quiz is finished.
 
 #### Scenario: Collapse the sidebar
 - **WHEN** the student presses [
@@ -81,6 +81,14 @@ The roadmap SHALL sit in an app shell with a left sidebar, a top bar, the curren
 #### Scenario: Move a class from its details
 - **WHEN** the student selects INFO-I 201 and picks Fall 2027 in its Semester field
 - **THEN** INFO-I 201 moves to Fall 2027 and that semester opens
+
+#### Scenario: Edit one answer
+- **WHEN** the student opens Your answers, chooses Edit goal, picks Grad school and chooses Save and return
+- **THEN** the roadmap opens again and Your answers shows Grad school (master's or PhD)
+
+#### Scenario: Start link
+- **WHEN** someone opens the site with `?start`
+- **THEN** the welcome screen shows, the quiz starts blank at question 1, and the address no longer has `?start`
 
 #### Scenario: Start over
 - **WHEN** a returning student opens their profile and chooses Start over

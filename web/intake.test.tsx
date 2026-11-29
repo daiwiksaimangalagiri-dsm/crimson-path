@@ -71,6 +71,27 @@ describe("quiz questions", () => {
   });
 });
 
+describe("editing answers", () => {
+  const saved = { year: "Junior", school: "Luddy School of Informatics, Computing, and Engineering", major: "Informatics", gradTerm: "Spring 2028", summer: ["Internship or job"], interests: ["UX & design"], goal: "A full-time job", credits: "14–15 (typical)", learn: ["Hands-on projects"], priorCredits: "None", genedDone: [], language: "Spanish", avoid: [], honors: "No", time: "5–10", taken: ["INFO-I 101"], takenOther: [], takenDone: true };
+
+  it("opens at one question and saves straight back", () => {
+    const onSave = vi.fn();
+    const onDone = vi.fn();
+    render(<Quiz initial={saved} start={7} onDone={onDone} onSave={onSave} />);
+    expect(screen.getByText("Question 8 of 16")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "After graduation, what are you aiming for?" })).toBeTruthy();
+    click("Law school");
+    click("Save and return");
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ goal: "Law school", major: "Informatics", taken: ["INFO-I 101"] }));
+    expect(onDone).not.toHaveBeenCalled();
+  });
+
+  it("has no Save and return for a new student", () => {
+    render(<Quiz initial={null} onDone={vi.fn()} />);
+    expect(screen.queryByRole("button", { name: "Save and return" })).toBeNull();
+  });
+});
+
 describe("classes taken", () => {
   const profile = { year: "Junior", school: "Luddy School of Informatics, Computing, and Engineering", major: "Informatics", gradTerm: "Spring 2028", summer: ["Internship"], interests: ["UX & design"], goal: "A full-time job", credits: "14–15 (typical)", learn: ["Hands-on projects"], priorCredits: "None", genedDone: [], language: "Spanish", avoid: [], honors: "No", time: "5–10", taken: [], takenOther: [] };
 

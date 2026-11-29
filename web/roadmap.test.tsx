@@ -109,6 +109,19 @@ describe("roadmap", () => {
     expect(screen.getByRole("heading", { name: "GenEd areas" })).toBeTruthy();
   });
 
+  it("edits one answer from the profile", () => {
+    const onEditAnswer = vi.fn();
+    const onEditTaken = vi.fn();
+    render(<Planner profile={profile} onRetake={vi.fn()} onEditTaken={onEditTaken} onEditAnswer={onEditAnswer} />);
+    click("Your profile");
+    expect(screen.getByRole("dialog", { name: "Your answers" }).textContent).toContain("A full-time job");
+    click("Edit goal");
+    expect(onEditAnswer).toHaveBeenCalledWith("goal");
+    click("Your profile");
+    click("Edit classes taken");
+    expect(onEditTaken).toHaveBeenCalledOnce();
+  });
+
   it("goes back to the welcome screen from the profile", () => {
     const onStartOver = vi.fn();
     render(<Planner profile={profile} onRetake={vi.fn()} onEditTaken={vi.fn()} onStartOver={onStartOver} />);

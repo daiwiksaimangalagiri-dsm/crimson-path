@@ -25,6 +25,7 @@ const PATHS = {
   route: "M6 19a2 2 0 1 0 0-4a2 2 0 1 0 0 4z M18 9a2 2 0 1 0 0-4a2 2 0 1 0 0 4z M8 17h7a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h7",
   list: "M9 6h11 M9 12h11 M9 18h11 M4.5 6h.01 M4.5 12h.01 M4.5 18h.01",
   menu: "M4 7h16 M4 12h16 M4 17h16",
+  edit: "M4 20h4L19 9l-4-4L4 16z M13.5 6.5l4 4",
 } as const;
 
 export type IconName = keyof typeof PATHS;

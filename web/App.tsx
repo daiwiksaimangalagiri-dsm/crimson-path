@@ -2,24 +2,43 @@ import { useState } from "react";
 import type { Profile } from "../shared/schemas.ts";
 import { getSavedProfile, saveProfile } from "./api.ts";
 import { Icon } from "./icons.tsx";
-import { Quiz, Taken } from "./Intake.tsx";
+import { QUIZ, Quiz, Taken } from "./Intake.tsx";
 import { Planner, transition } from "./Planner.tsx";
 import { Welcome } from "./Welcome.tsx";
 
 type Step = "welcome" | "quiz" | "taken" | "plan";
 const STEPS: [Step, string][] = [["quiz", "About you"], ["taken", "Classes taken"], ["plan", "Roadmap"]];
 
+// ?start opens the welcome screen with a blank quiz. Saved answers and roadmaps stay until the new quiz is finished.
+function readStart(): boolean {
+  const url = new URL(window.location.href);
+  if (!url.searchParams.has("start")) return false;
+  url.searchParams.delete("start");
+  window.history.replaceState(null, "", url); // a reload shouldn't restart again
+  return true;
+}
+
 export function App() {
+  const [isFresh] = useState(readStart);
   const [profile, setProfile] = useState<Profile | null>(getSavedProfile);
-  const [step, setStep] = useState<Step>(() => (!profile ? "welcome" : profile.takenDone ? "plan" : "taken"));
+  const [step, setStep] = useState<Step>(() => (isFresh || !profile ? "welcome" : profile.takenDone ? "plan" : "taken"));
+  const [question, setQuestion] = useState(0);
+  const [isBlank, setIsBlank] = useState(isFresh);
 
   const go = (next: Step, p: Profile | null = profile) => {
     if (p) saveProfile(p);
     transition(() => { setProfile(p); setStep(next); });
     window.scrollTo?.(0, 0);
   };
+  const editAnswer = (id: string) => {
+    setQuestion(Math.max(QUIZ.findIndex((q) => q.id === id), 0));
+    setIsBlank(false);
+    go("quiz");
+  };
 
-  if (step === "plan" && profile) return <Planner profile={profile} onRetake={() => go("quiz")} onEditTaken={() => go("taken")} onStartOver={() => go("welcome")} />;
+  if (step === "plan" && profile) {
+    return <Planner profile={profile} onRetake={() => editAnswer("year")} onEditTaken={() => go("taken")} onStartOver={() => { setIsBlank(false); setQuestion(0); go("welcome"); }} onEditAnswer={editAnswer} />;
+  }
 
   return (
     <div className="flow">
@@ -36,8 +55,11 @@ export function App() {
           </ol>
         )}
       </header>
-      {step === "welcome" && <Welcome onStart={() => go("quiz")} />}
-      {step === "quiz" && <Quiz initial={profile} onDone={(p) => go("taken", p)} />}
+      {step === "welcome" && <Welcome onStart={() => { setQuestion(0); go("quiz"); }} />}
+      {step === "quiz" && (
+        <Quiz initial={isBlank ? null : profile} start={question} onDone={(p) => { setIsBlank(false); go("taken", p); }}
+          onSave={!isBlank && profile?.takenDone ? (p) => go("plan", { ...p, takenDone: true }) : undefined} />
+      )}
       {step === "taken" && profile && <Taken profile={profile} onBack={() => go("quiz")} onDone={(p) => go("plan", { ...p, takenDone: true })} />}
     </div>
   );

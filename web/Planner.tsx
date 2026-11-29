@@ -91,7 +91,9 @@ function changedTerm(before: Plan, after: Plan): string | undefined {
   return after.semesters.find((t) => sig(t) !== sig(before.semesters.find((x) => x.term === t.term)))?.term;
 }
 
-export function Planner({ profile, onRetake, onEditTaken, onStartOver }: { profile: Profile; onRetake: () => void; onEditTaken: () => void; onStartOver?: () => void }) {
+export function Planner({ profile, onRetake, onEditTaken, onStartOver, onEditAnswer }: {
+  profile: Profile; onRetake: () => void; onEditTaken: () => void; onStartOver?: () => void; onEditAnswer?: (questionId: string) => void;
+}) {
   const [saved, setSaved] = useState<Built[]>(listSavedRoadmaps);
   const [built, setBuilt] = useState<Built | null>(() => saved[0] ?? null);
   const [view, setView] = useState<View>("semesters");
@@ -158,7 +160,7 @@ export function Planner({ profile, onRetake, onEditTaken, onStartOver }: { profi
     { id: "new", label: "New roadmap", group: "Actions", icon: "plus", keywords: "build create", run: () => setModal("composer") },
     { id: "chat", label: "Ask the assistant", group: "Actions", icon: "sparkle", keywords: "chat change", run: focusChat },
     { id: "sidebar", label: isSidebarOpen ? "Collapse sidebar" : "Expand sidebar", group: "Actions", icon: "sidebar", hint: "[", run: toggleSidebar },
-    { id: "profile", label: "Your profile", group: "Actions", icon: "user", keywords: "quiz answers", run: () => setModal("profile") },
+    { id: "answers", label: "Edit your answers", group: "Actions", icon: "user", keywords: "quiz questions profile change", run: () => setModal("profile") },
     { id: "retake", label: "Retake the quiz", group: "Actions", icon: "undo", keywords: "profile questions", run: onRetake },
     { id: "taken", label: "Edit classes taken", group: "Actions", icon: "list", run: onEditTaken },
     ...(onStartOver ? [{ id: "start", label: "Start over from the welcome screen", group: "Actions", icon: "arrowRight" as const, keywords: "beginning intro home quiz", run: onStartOver }] : []),
@@ -204,8 +206,8 @@ export function Planner({ profile, onRetake, onEditTaken, onStartOver }: { profi
         </Modal>
       )}
       {modal === "profile" && (
-        <Modal label="Your profile" onClose={() => setModal(null)}>
-          <ProfilePanel profile={profile} onRetake={onRetake} onEditTaken={onEditTaken} onStartOver={onStartOver} />
+        <Modal label="Your answers" onClose={() => setModal(null)}>
+          <ProfilePanel profile={profile} onRetake={onRetake} onEditTaken={onEditTaken} onStartOver={onStartOver} onEditAnswer={onEditAnswer} />
         </Modal>
       )}
       {modal === "commands" && <CommandMenu commands={commands} onClose={() => setModal(null)} />}
@@ -667,25 +669,38 @@ function Composer({ profile, onBuilt, title, onCancel }: { profile: Profile; onB
 
 // ---- Profile ----
 
-function ProfilePanel({ profile, onRetake, onEditTaken, onStartOver }: { profile: Profile; onRetake: () => void; onEditTaken: () => void; onStartOver?: () => void }) {
-  const rows: [string, string][] = [
-    ["Year", profile.year], ["Major", profile.major + (profile.minor ? `, ${profile.minor} minor` : "")], ["Graduating", profile.gradTerm],
-    ["Credit brought in", profile.priorCredits], ["GenEd done", profile.genedDone.join(", ") || "None yet"], ["Interests", profile.interests.join(", ")],
-    ["Goal", profile.goal], ["Load", profile.credits], ["Summers", profile.summer.join(", ")], ["Language", profile.language],
-    ["Learns best", profile.learn.join(", ")], ["Keep to a minimum", profile.avoid.join(", ") || "Nothing in particular"], ["Hutton Honors", profile.honors],
-    ["Other commitments", `${profile.time} hours a week`], ["Classes taken", `${profile.taken.length + profile.takenOther.length}`],
+function ProfilePanel({ profile, onRetake, onEditTaken, onStartOver, onEditAnswer }: {
+  profile: Profile; onRetake: () => void; onEditTaken: () => void; onStartOver?: () => void; onEditAnswer?: (questionId: string) => void;
+}) {
+  // [label, answer, quiz question id]; "taken" opens the classes-taken step.
+  const rows: [string, string, string][] = [
+    ["Year", profile.year, "year"], ["School", profile.school, "school"], ["Major", profile.major + (profile.minor ? `, ${profile.minor} minor` : ""), "major"],
+    ["Graduating", profile.gradTerm, "gradTerm"], ["Credit brought in", profile.priorCredits, "priorCredits"], ["GenEd done", profile.genedDone.join(", ") || "None yet", "genedDone"],
+    ["Interests", profile.interests.join(", "), "interests"], ["Goal", profile.goal, "goal"], ["Load", profile.credits, "credits"], ["Summers", profile.summer.join(", "), "summer"],
+    ["Language", profile.language, "language"], ["Learns best", profile.learn.join(", "), "learn"], ["Keep to a minimum", profile.avoid.join(", ") || "Nothing in particular", "avoid"],
+    ["Hutton Honors", profile.honors, "honors"], ["Other commitments", `${profile.time} hours a week`, "time"], ["Dream job", profile.extra || "Not added", "extra"],
+    ["Classes taken", `${profile.taken.length + profile.takenOther.length}`, "taken"],
   ];
   return (
     <div className="profile">
-      <h1>Your profile</h1>
-      <dl className="props">{rows.map(([k, v]) => <div key={k} className="prop"><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
-      {profile.extra && <p className="muted small">{profile.extra}</p>}
-      <p className="muted small">Your answers and roadmaps stay saved in this browser, so CrimsonPath opens straight to your roadmap. Start over to walk through the welcome screen, quiz and classes taken again.</p>
+      <h1>Your answers</h1>
+      <p className="muted small">Change any answer. New roadmaps use your updated answers; roadmaps you already built stay as they are.</p>
+      <dl className="props">
+        {rows.map(([k, v, id]) => (
+          <div key={k} className="prop editable">
+            <dt>{k}</dt>
+            <dd className="ellipsis" title={v}>{v}</dd>
+            <button type="button" className="icon-btn edit" aria-label={`Edit ${k.toLowerCase()}`}
+              onClick={() => (id === "taken" ? onEditTaken() : onEditAnswer ? onEditAnswer(id) : onRetake())}>
+              <Icon name="edit" size={14} />
+            </button>
+          </div>
+        ))}
+      </dl>
       <div className="composer-actions">
         {onStartOver && <button type="button" className="btn ghost" onClick={onStartOver}><Icon name="arrowRight" />Start over</button>}
         <span className="spacer" />
-        <button type="button" className="btn" onClick={onEditTaken}><Icon name="list" />Edit classes taken</button>
-        <button type="button" className="btn primary" onClick={onRetake}><Icon name="undo" />Retake quiz</button>
+        <button type="button" className="btn primary" onClick={onRetake}><Icon name="undo" />Go through every question</button>
       </div>
     </div>
   );

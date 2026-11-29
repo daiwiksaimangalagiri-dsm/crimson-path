@@ -122,6 +122,27 @@ test("quiz, classes taken, build, chat change, saved roadmap", async ({ page }) 
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByRole("textbox", { name: "Roadmap name" })).toHaveValue("UX plan with a lighter fall");
 
+  // Edit one answer and come straight back.
+  await page.getByRole("button", { name: "Your profile" }).click();
+  await page.getByRole("button", { name: "Edit goal" }).click();
+  await expect(page.getByRole("heading", { name: "After graduation, what are you aiming for?" })).toBeVisible();
+  await page.getByRole("group", { name: "After graduation, what are you aiming for?" }).getByRole("button", { name: "Grad school (master's or PhD)" }).click();
+  await page.getByRole("button", { name: "Save and return" }).click();
+  await expect(page.getByRole("textbox", { name: "Roadmap name" })).toBeVisible();
+  await page.getByRole("button", { name: "Your profile" }).click();
+  await expect(page.getByRole("dialog", { name: "Your answers" })).toContainText("Grad school (master's or PhD)");
+  await page.keyboard.press("Escape");
+
+  // ?start always opens at the welcome screen with a blank quiz.
+  await page.goto("/?start");
+  await expect(page.getByRole("heading", { name: "Plan every semester until graduation." })).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
+  await page.getByRole("button", { name: /^Start/ }).click();
+  await expect(page.getByText("Question 1 of 16")).toBeVisible();
+  await expect(page.getByRole("group", { name: "What year are you?" }).getByRole("button", { name: "Sophomore" })).toHaveAttribute("aria-pressed", "false");
+  await page.goto("/");
+  await expect(page.getByRole("textbox", { name: "Roadmap name" })).toHaveValue("UX plan with a lighter fall");
+
   // Phones: the sidebar opens as a drawer.
   await page.setViewportSize({ width: 375, height: 812 });
   await page.getByRole("button", { name: "Open menu" }).click();

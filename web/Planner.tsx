@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import termRows from "../shared/data/terms.json" with { type: "json" };
 import { catalog, firstNum, GENED_AREAS, genedOf, norm } from "../shared/catalog.ts";
@@ -10,6 +10,7 @@ import { Assistant } from "./Assistant.tsx";
 import { CommandMenu, type Command } from "./CommandMenu.tsx";
 import { CourseMapView, trail, useCourseMap, type CourseMapState } from "./CourseMap.tsx";
 import { Icon, type IconName } from "./icons.tsx";
+import { Logo } from "./Logo.tsx";
 import { getRanker } from "./semantic.ts";
 
 const SAMPLE_NOTES = `Career coach meeting, Nov 20
@@ -106,6 +107,12 @@ export function Planner({ profile, onRetake, onEditTaken, onStartOver, onEditAns
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [modal, setModal] = useState<"composer" | "profile" | "commands" | null>(null);
   const chatInput = useRef<HTMLTextAreaElement>(null);
+  const titleInput = useRef<HTMLInputElement>(null);
+  // Opens a roadmap (if it isn't open) and puts the cursor in its name, ready to type.
+  const rename = (r?: Built) => {
+    if (r && r.id !== built?.id) open(r);
+    setTimeout(() => { titleInput.current?.focus(); titleInput.current?.select(); }, 260);
+  };
   useEffect(() => { void getRanker(); }, []); // start loading the course matcher right away
 
   // Every change to the open roadmap saves in this browser at once.
@@ -160,6 +167,7 @@ export function Planner({ profile, onRetake, onEditTaken, onStartOver, onEditAns
 
   const commands: Command[] = [
     ...(built ? VIEWS.map((v) => ({ id: v.id, label: `Go to ${v.label.toLowerCase()}`, group: "Views", icon: v.icon, hint: v.key, run: () => go(v.id) })) : []),
+    ...(built ? [{ id: "rename", label: "Rename this roadmap", group: "Actions", icon: "edit" as const, keywords: "name title", run: () => rename() }] : []),
     { id: "new", label: "New roadmap", group: "Actions", icon: "plus", keywords: "build create", run: () => setModal("composer") },
     { id: "chat", label: "Ask the assistant", group: "Actions", icon: "sparkle", keywords: "chat change", run: focusChat },
     { id: "sidebar", label: isSidebarOpen ? "Collapse sidebar" : "Expand sidebar", group: "Actions", icon: "sidebar", hint: "[", run: toggleSidebar },
@@ -178,7 +186,7 @@ export function Planner({ profile, onRetake, onEditTaken, onStartOver, onEditAns
   return (
     <div className={`app${isSidebarOpen ? "" : " collapsed"}${isDrawerOpen ? " drawer" : ""}${selected ? " inspecting" : ""}`}>
       <Sidebar built={built} saved={saved} view={view} profile={profile} isOpen={isSidebarOpen}
-        onToggle={toggleSidebar} onView={go} onOpen={open} onDelete={remove} onNew={() => setModal("composer")} onProfile={() => setModal("profile")}
+        onToggle={toggleSidebar} onView={go} onOpen={open} onDelete={remove} onRename={rename} onNew={() => setModal("composer")} onProfile={() => setModal("profile")}
         onChat={focusChat} themeButton={themeButton}>
         <Assistant built={built} profile={profile} onReply={onReply} inputRef={chatInput} />
       </Sidebar>
@@ -192,7 +200,7 @@ export function Planner({ profile, onRetake, onEditTaken, onStartOver, onEditAns
             ? <div className="empty-wrap"><Composer profile={profile} onBuilt={(r) => { keep(r); open(r); }} title={profile.name ? `${profile.name}, build your first roadmap` : "Build your first roadmap"} /></div>
             : (
               <>
-                <PageHeader built={built} onChange={keep} />
+                <PageHeader built={built} onChange={keep} inputRef={titleInput} />
                 {view === "semesters" && <SemestersView built={built} profile={profile} term={term} selected={selected?.code ?? null}
                   onTerm={(t) => transition(() => setTerm(t))} onSelect={(c) => select(c, "plan")} onProgress={() => go("progress")} />}
                 {view === "map" && <CourseMapView cm={cm} profile={profile} selected={selected?.from === "map" ? selected.code : null} onSelect={(c) => select(c, "map")} />}
@@ -222,15 +230,15 @@ export function Planner({ profile, onRetake, onEditTaken, onStartOver, onEditAns
 
 // ---- Sidebar ----
 
-function Sidebar({ built, saved, view, profile, isOpen, onToggle, onView, onOpen, onDelete, onNew, onProfile, onChat, themeButton, children }: {
+function Sidebar({ built, saved, view, profile, isOpen, onToggle, onView, onOpen, onDelete, onRename, onNew, onProfile, onChat, themeButton, children }: {
   built: Built | null; saved: Built[]; view: View; profile: Profile; isOpen: boolean; onToggle: () => void; onView: (v: View) => void;
-  onOpen: (r: Built) => void; onDelete: (id: string) => void; onNew: () => void; onProfile: () => void; onChat: () => void; themeButton?: ReactNode; children: ReactNode;
+  onOpen: (r: Built) => void; onDelete: (id: string) => void; onRename: (r: Built) => void; onNew: () => void; onProfile: () => void; onChat: () => void; themeButton?: ReactNode; children: ReactNode;
 }) {
   const [isSwitching, setIsSwitching] = useState(false);
   return (
     <aside className="sidebar" aria-label="Sidebar">
       <div className="sb-top">
-        <span className="logo" aria-hidden="true"><Mark /></span>
+        <Logo />
         <span className="sb-brand hide-rail">CrimsonPath</span>
         <button type="button" className="icon-btn sb-toggle" onClick={onToggle} aria-label={isOpen ? "Collapse sidebar" : "Expand sidebar"} title="Toggle sidebar  [">
           <Icon name="sidebar" />
@@ -252,7 +260,8 @@ function Sidebar({ built, saved, view, profile, isOpen, onToggle, onView, onOpen
                     <button type="button" role="menuitem" className="menu-item" onClick={() => { setIsSwitching(false); onOpen(r); }}>
                       <span className="ellipsis">{r.name || "Untitled roadmap"}</span><small>{day(r.savedAt)}</small>
                     </button>
-                    <button type="button" className="icon-btn" aria-label={`Delete ${r.name || "Untitled roadmap"}`} onClick={() => onDelete(r.id)}><Icon name="trash" size={14} /></button>
+                    <button type="button" className="icon-btn" aria-label={`Rename ${r.name || "Untitled roadmap"}`} title="Rename" onClick={() => { setIsSwitching(false); onRename(r); }}><Icon name="edit" size={14} /></button>
+                    <button type="button" className="icon-btn" aria-label={`Delete ${r.name || "Untitled roadmap"}`} title="Delete" onClick={() => onDelete(r.id)}><Icon name="trash" size={14} /></button>
                   </div>
                 ))}
                 <button type="button" role="menuitem" className="menu-item new" onClick={() => { setIsSwitching(false); onNew(); }}><Icon name="plus" />New roadmap</button>
@@ -289,9 +298,6 @@ function Sidebar({ built, saved, view, profile, isOpen, onToggle, onView, onOpen
 // Up to two initials from the name, or the major's first letter.
 const initials = (p: Profile): string => (p.name ? p.name.split(/\s+/).map((w) => w[0] ?? "").join("").slice(0, 2) : p.major[0] ?? "?").toUpperCase();
 
-function Mark() {
-  return <svg width="13" height="16" viewBox="0 0 22 26" aria-hidden="true"><path d="M4 2h14M4 24h14M7 2v22M15 2v22M7 8h-3v10h3M15 8h3v10h-3" stroke="currentColor" strokeWidth="2.6" fill="none" strokeLinecap="round" /></svg>;
-}
 
 // ---- Top bar with breadcrumbs ----
 
@@ -341,11 +347,19 @@ function TopBar({ built, view, term, cm, profile, onMenu, onView, onCommands }: 
   );
 }
 
-function PageHeader({ built, onChange }: { built: Built; onChange: (r: Built) => void }) {
+function PageHeader({ built, onChange, inputRef }: { built: Built; onChange: (r: Built) => void; inputRef: RefObject<HTMLInputElement | null> }) {
   return (
     <div className="page-head">
-      <input className="page-title" aria-label="Roadmap name" value={built.name} maxLength={80} placeholder="Name this roadmap"
-        onChange={(e) => onChange({ ...built, name: e.target.value })} />
+      <div className="title-row">
+        <input ref={inputRef} className="page-title" aria-label="Roadmap name" value={built.name} maxLength={80} placeholder="Name this roadmap"
+          size={Math.max(built.name.length, 16)}
+          onChange={(e) => onChange({ ...built, name: e.target.value })}
+          onBlur={() => { if (!built.name.trim()) onChange({ ...built, name: "Untitled roadmap" }); }}
+          onKeyDown={(e) => { if (e.key === "Enter" || e.key === "Escape") e.currentTarget.blur(); }} />
+        <button type="button" className="icon-btn" aria-label="Rename this roadmap" title="Rename" onClick={() => { inputRef.current?.focus(); inputRef.current?.select(); }}>
+          <Icon name="edit" size={14} />
+        </button>
+      </div>
       {built.plan.profile_summary && <p className="page-sub">{built.plan.profile_summary}</p>}
     </div>
   );

@@ -99,6 +99,33 @@ describe("roadmap", () => {
     expect(screen.getAllByRole("button", { name: /^Delete / })).toHaveLength(2); // both roadmaps saved
   });
 
+  it("renames a roadmap from the title, the switcher and ⌘K", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await build();
+    const title = screen.getByRole("textbox", { name: "Roadmap name" });
+    click("Rename this roadmap");
+    expect(document.activeElement).toBe(title);
+    fireEvent.change(title, { target: { value: "" } });
+    fireEvent.blur(title);
+    expect(title).toHaveProperty("value", "Untitled roadmap"); // never left blank
+
+    click("Switch roadmap");
+    click("Rename Untitled roadmap");
+    vi.advanceTimersByTime(300);
+    expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Roadmap name" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Roadmap name" }), { target: { value: "Plan B" } });
+    click("Switch roadmap");
+    expect(screen.getByRole("menuitem", { name: /^Plan B/ })).toBeTruthy();
+    click("Switch roadmap");
+
+    fireEvent.keyDown(window, { key: "k", metaKey: true });
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "rename" } });
+    fireEvent.keyDown(screen.getByRole("combobox"), { key: "Enter" });
+    vi.advanceTimersByTime(300);
+    expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Roadmap name" }));
+    vi.useRealTimers();
+  });
+
   it("runs commands from ⌘K", async () => {
     await build();
     fireEvent.keyDown(window, { key: "k", metaKey: true });

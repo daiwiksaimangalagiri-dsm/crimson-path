@@ -32,3 +32,4 @@
 - [x] 6.4 Edit any answer from Your answers with Save and return; add the `?start` link (requested 2026-11-28). Verify tests and `npm run e2e`
 - [x] 6.6 Final polish (requested 2026-11-28): optional name on the welcome screen with a Why it helps panel, IU Cream warmth and GenEd area colors, initials badge, Print or save as PDF, CLAUDE.md commands and file map. Verify tests, `npm run e2e` and screenshots at 375px and 1280px, light and dark
 - [x] 6.7 Vibrant crimson and blue, white by default, light/dark toggle remembered per browser (requested 2026-11-28). Verify tests, `npm run e2e` and screenshots in both themes
+- [x] 6.8 Benefit-focused Why it helps, winding-path logo and favicon, rename from title, switcher and ⌘K (requested 2026-11-28). Verify tests, `npm run e2e` and header screenshots

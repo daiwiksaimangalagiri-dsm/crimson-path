@@ -13,6 +13,14 @@ The system SHALL build the roadmap in the browser from the profile, classes take
 - **WHEN** the notes name INFO-I 201 and CSCI-C 200, mention BUS-M 999 and a UX club, and the student took INFO-I 101
 - **THEN** INFO-I 201 and CSCI-C 200 open the first semester as counselor's picks, INFO-I 101 isn't planned, and BUS-M 999 and the UX club are under Ask your advisor
 
+#### Scenario: Every GenEd area fits
+- **WHEN** a sophomore with five semesters left still needs six GenEd areas
+- **THEN** the plan spreads them over the semesters (two in one semester if needed) so every area is covered by graduation
+
+#### Scenario: Counselor named a taken class
+- **WHEN** the notes name INFO-I 101 and the student took it
+- **THEN** it doesn't take up room in the first semester, and Ask your advisor says it was already taken
+
 #### Scenario: Code with several matches
 - **WHEN** the notes mention a code that matches more than one catalog class
 - **THEN** Ask your advisor lists the code with the matching classes and asks which one the counselor meant

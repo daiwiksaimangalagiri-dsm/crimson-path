@@ -160,6 +160,7 @@ export async function buildRoadmap(
   const minorDepts = p.minor ? DEPTS[p.minor] ?? [] : [];
   const covered = genedCovered(p, cat);
   const counselor = detected.flatMap((d) => (d.status === "found" && d.course ? [d.course.code] : []));
+  const takenNamed: Course[] = [];
   let credits = creditsEarned(p, cat);
 
   const semesters = terms.map((term, i) => {
@@ -183,18 +184,24 @@ export async function buildRoadmap(
     while (counselor[0] && room() > 0) {
       const c = cat.byCode.get(norm(counselor[0]))?.[0];
       counselor.shift();
+      // Already taken: skip it here so it doesn't use up this semester's room; checkPlan explains it under Ask your advisor.
+      if (c && ctx.taken.has(norm(c.code))) { takenNamed.push(c); continue; }
       add(c, "counselor", "Your counselor named this class.");
     }
     // 2. Two major classes, lowest level first.
     for (let n = 0; n < 2; n++) add(pickIn(majorDepts), "suggested", `Builds your ${p.major} major.`);
-    // 3. One class for a GenEd area not covered yet.
-    const gap = GENED_AREAS.find((a) => !covered.has(a));
-    // World Languages uses the language the student chose.
-    const lang = gap === "World Languages" ? LANGUAGES.find((l) => l === p.language)?.toUpperCase() : undefined;
-    if (gap) {
+    // 3. Classes for GenEd areas not covered yet, spread over the semesters left so every area fits before graduation.
+    const gapsLeft = GENED_AREAS.filter((a) => !covered.has(a)).length;
+    const tried = new Set<string>(); // areas with no class that fits this semester; they're tried again next semester
+    for (let n = Math.ceil(gapsLeft / Math.max(terms.length - i, 1)); n > 0; n--) {
+      const gap = GENED_AREAS.find((a) => !covered.has(a) && !tried.has(a));
+      if (!gap) break;
+      // World Languages uses the language the student chose.
+      const lang = gap === "World Languages" ? LANGUAGES.find((l) => l === p.language)?.toUpperCase() : undefined;
       const c = (lang && best(ctx, (x) => x.title.includes(lang) && genedOf(x).includes(gap) && eligible(ctx, maxLevel, room(), true)(x), true))
         || best(ctx, (x) => genedOf(x).includes(gap) && eligible(ctx, maxLevel, room(), true)(x));
-      add(c, "suggested", lang && c?.title.includes(lang) ? `Starts your ${p.language} and covers World Languages.` : `Covers ${gap}, a GenEd area you haven't covered yet.`);
+      if (!c) { tried.add(gap); n++; continue; } // nothing fits this semester's room; try the next area instead
+      add(c, "suggested", lang && c.title.includes(lang) ? `Starts your ${p.language} and covers World Languages.` : `Covers ${gap}, a GenEd area you haven't covered yet.`);
     }
     // 4. One class for the student's interests.
     const interest = () => {
@@ -229,6 +236,9 @@ export async function buildRoadmap(
     profile_summary: `Built from your ${mode === "notes" ? "counselor's notes" : "interests"} and your ${p.major} major, planned through ${terms.at(-1) ?? p.gradTerm} at about ${loadOf(p)} credits a semester${p.avoid.length ? `, keeping ${p.avoid.map((a) => a.toLowerCase()).join(" and ")} to a minimum` : ""}.`,
     suggestions, semesters, ask_advisor: ask,
   };
+  // Taken classes the counselor named go through checkPlan too, which moves them to Ask your advisor with the reason.
+  const first = plan.semesters[0];
+  if (first) first.items.push(...takenNamed.map((c) => itemOf(c, "counselor", first.term, "Your counselor named this class.", "")));
   return { plan: checkPlan(cat, plan, detected, mode, p.taken), detected };
 }
 

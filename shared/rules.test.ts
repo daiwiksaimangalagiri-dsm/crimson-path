@@ -29,6 +29,9 @@ describe("free planner", () => {
     expect(plan.semesters[0]?.items.slice(0, 2).map((i) => [i.code, i.origin])).toEqual([["INFO-I 201", "counselor"], ["CSCI-C 200", "counselor"]]);
     const codes = items(plan).map((i) => i.code);
     expect(codes).not.toContain("INFO-I 101"); // taken
+    expect(plan.ask_advisor.some((a) => a.need.startsWith("INFO-I 101") && /already taken/.test(a.why))).toBe(true);
+    // The taken class didn't use up Spring 2027's room.
+    expect(plan.semesters[0]?.items.reduce((a, i) => a + firstNum(i.credits), 0)).toBeGreaterThanOrEqual(12);
     expect(new Set(codes).size).toBe(codes.length); // no duplicates
     expect(plan.ask_advisor.map((a) => a.need).join(" ")).toMatch(/INFO-I 101.*|BUS-M 999/);
     expect(plan.ask_advisor.some((a) => a.need.includes("BUS-M 999"))).toBe(true);
@@ -38,7 +41,9 @@ describe("free planner", () => {
     // Sophomore: no 300-level suggestions before junior year (Fall 2027)
     expect(plan.semesters[0]?.items.filter((i) => i.origin === "suggested").every((i) => level(i.code) < 300)).toBe(true);
     // Fills GenEd gaps and picks major and minor classes
-    expect(new Set(items(plan).flatMap((i) => i.gened)).size).toBeGreaterThanOrEqual(5);
+    // Every GenEd area fits before graduation, even with only 5 semesters for 7 areas.
+    const takenAreas = profile.taken.flatMap((c) => genedOf(catalog.byCode.get(c)?.[0] ?? { attributes: "" }));
+    expect(new Set([...items(plan).flatMap((i) => i.gened), ...takenAreas]).size).toBe(7);
     expect(codes.some((c) => c.startsWith("INFO-I"))).toBe(true);
     expect(items(plan).some((i) => /Business minor/.test(i.reason))).toBe(true);
   });

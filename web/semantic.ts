@@ -4,7 +4,8 @@ import { DIMS, keywordRanker, MODEL, type Ranker, vectorScores } from "../shared
 let ready: Promise<Ranker> | null = null;
 
 // Loads the meaning model (~25MB from Hugging Face, cached by the browser after the first visit) and the
-// precomputed course vectors. If either fails (offline, blocked, old browser) the planner uses keyword matching.
+// precomputed course vectors. If either fails (offline, blocked, old browser) that build uses keyword matching
+// and the next build tries again.
 export function getRanker(): Promise<Ranker> {
   ready ??= (async (): Promise<Ranker> => {
     const [{ pipeline }, res] = await Promise.all([import("@huggingface/transformers"), fetch(`${import.meta.env.BASE_URL}course-vectors.bin`)]);
@@ -19,6 +20,7 @@ export function getRanker(): Promise<Ranker> {
     };
   })().catch((err: unknown) => {
     console.warn(JSON.stringify({ event: "matcher_fallback", reason: err instanceof Error ? err.message : String(err) }));
+    ready = null; // a network blip shouldn't stick: the next build tries the model again
     return keywordRanker(catalog);
   });
   return ready;

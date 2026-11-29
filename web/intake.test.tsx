@@ -76,7 +76,7 @@ describe("welcome", () => {
   it("takes an optional name and says why CrimsonPath helps", () => {
     const onStart = vi.fn();
     render(<Welcome onStart={onStart} />);
-    expect(screen.getByRole("complementary", { name: "Why it helps" }).textContent).toMatch(/checked against IU Bloomington's catalog/);
+    expect(screen.getByRole("complementary", { name: "Why it helps" }).textContent).toMatch(/See the whole path.*Register with confidence.*Find classes you'd love.*Get more from advising/);
     fireEvent.change(screen.getByRole("textbox", { name: /What should we call you/ }), { target: { value: "  Maya " } });
     click(/^Start/);
     expect(onStart).toHaveBeenCalledWith("Maya");

@@ -8,10 +8,11 @@ const STEPS: [IconName, string, string][] = [
   ["list", "Add classes you've taken", "So CrimsonPath never suggests them again and picks the right next level."],
   ["route", "Build your roadmap", "From your counselor's notes or your interests, then shape it with the assistant and the course map."],
 ];
-const WHY: [IconName, string][] = [
-  ["checkCircle", "Every class is checked against IU Bloomington's catalog, so nothing in your plan is made up."],
-  ["gauge", "Credits and GenEd areas are tracked all the way to your graduation term."],
-  ["alert", "Anything unclear, like a code that isn't in the catalog, goes on a list to ask your advisor."],
+const WHY: [IconName, string, string][] = [
+  ["route", "See the whole path", "Every semester to graduation on one screen, so the next four years feel planned instead of piled up."],
+  ["calendar", "Register with confidence", "Know what to sign up for before your registration date, and spot a heavy semester while there's still time to move a class."],
+  ["sparkle", "Find classes you'd love", "Explore courses that fit your interests and dream job, not just the requirements."],
+  ["user", "Get more from advising", "Walk into each meeting with a plan and real questions, so the time goes to decisions instead of catching up."],
 ];
 
 export function Welcome({ initialName = "", onStart }: { initialName?: string; onStart: (name: string) => void }) {
@@ -36,9 +37,9 @@ export function Welcome({ initialName = "", onStart }: { initialName?: string; o
       </div>
       <aside className="why" aria-labelledby="why-title">
         <h2 id="why-title">Why it helps</h2>
-        <p>Advising appointments are short, and notes end up in a notebook or an email you never reopen. CrimsonPath turns them into a plan you can check and change all semester.</p>
-        <ul>{WHY.map(([icon, t]) => <li key={t}><Icon name={icon} /><span>{t}</span></li>)}</ul>
-        <p className="why-foot">It doesn't replace your advisor. It helps you walk into the next meeting with better questions.</p>
+        <p>A plan you made yourself is one you'll actually use. CrimsonPath gives you one in minutes, and it changes as you do.</p>
+        <ul>{WHY.map(([icon, t, d]) => <li key={t}><Icon name={icon} /><span><b>{t}</b>{d}</span></li>)}</ul>
+        <p className="why-foot">Change your mind about a class, a major or a summer, and your plan updates with you.</p>
       </aside>
     </main>
   );

@@ -525,6 +525,8 @@ label, .label { display: grid; gap: 6px; font-weight: 500; font-size: 12.5px; co
 .why ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .why li { display: grid; grid-template-columns: 16px 1fr; gap: 10px; align-items: start; }
 .why li .icon { color: var(--accent); margin-top: 2px; }
+.why li b { display: block; font-weight: 500; color: var(--text); }
+.why li span { color: var(--text-2); }
 .why-foot { font-size: 12px; color: var(--text-3) !important; border-top: 1px solid var(--line); padding-top: 10px; }
 @media (max-width: 820px) { .welcome { grid-template-columns: 1fr; gap: 24px; } .name-row { flex-direction: column; } .name-row .btn { width: 100%; } }
 @media print { .sem-aside, .text-btn { display: none !important; } .sem-layout { display: block; } }

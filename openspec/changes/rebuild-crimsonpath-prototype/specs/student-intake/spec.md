@@ -7,7 +7,7 @@ Collects who the student is (year, IU school, major and minor, expected graduati
 ## ADDED Requirements
 
 ### Requirement: Welcome screen before the quiz
-The system SHALL show new students a short welcome screen that says what CrimsonPath does and the three steps, a "Why it helps" panel, and an optional name field before the action to start the quiz. The name SHALL be saved with the profile, used to greet the student (sidebar, first roadmap, assistant), and editable in Your answers. Returning students with a saved profile SHALL skip the welcome screen.
+The system SHALL show new students a short welcome screen that says what CrimsonPath does and the three steps, a "Why it helps" panel on the benefits to the student (seeing the whole path, registering with confidence, finding classes they'd enjoy, getting more from advising), and an optional name field before the action to start the quiz. The name SHALL be saved with the profile, used to greet the student (sidebar, first roadmap, assistant), and editable in Your answers. Returning students with a saved profile SHALL skip the welcome screen.
 
 #### Scenario: First visit
 - **WHEN** a student with no saved profile opens the app

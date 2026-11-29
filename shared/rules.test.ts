@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { catalog, firstNum, genedOf, level } from "./catalog.ts";
 import { keywordRanker } from "./match.ts";
-import { buildRoadmap, loadOf, replyToChat } from "./rules.ts";
+import { buildRoadmap, loadOf, planFromPicks, relatedClasses, replyToChat } from "./rules.ts";
 import type { Plan, Profile } from "./schemas.ts";
 
 const now = new Date("2026-11-28T12:00:00");
@@ -81,5 +81,19 @@ describe("free planner", () => {
     const lost = await ask("tell me a joke");
     expect(lost.plan).toBeNull();
     expect(lost.reply).toMatch(/didn't catch that/);
+  });
+
+  it("grows related classes and turns picks into a roadmap", async () => {
+    const built = await buildRoadmap({ mode: "notes", text: NOTES, profile }, rank, now);
+    const related = await relatedClasses("SOAD-S 290", profile, rank, new Set(["SOAD-N 198"]), 3);
+    expect(related).toHaveLength(3);
+    expect(related.map((c) => c.code)).not.toContain("SOAD-N 198");
+    expect(related.map((c) => c.code)).not.toContain("SOAD-S 290");
+
+    const picks = ["INFO-I 201", ...related.map((c) => c.code)];
+    const plan = planFromPicks(picks, { ...built, mode: "notes" }, profile, now);
+    expect(items(plan).map((i) => i.code).sort()).toEqual([...picks].sort());
+    expect(plan.semesters.find((t) => t.term === "Spring 2027")?.items.some((i) => i.code === "INFO-I 201" && i.origin === "counselor")).toBe(true);
+    expect(items(plan).filter((i) => i.reason === "You picked this on your course map.")).toHaveLength(3);
   });
 });

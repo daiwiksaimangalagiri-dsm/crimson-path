@@ -30,6 +30,9 @@ A workflow builds with `BASE_PATH=/crimson-path/` after `npm run check` and depl
 ### Decision: Semester tabs and a quieter IU look
 The vertical path got long once plans ran to graduation, so semesters became tabs (WAI-ARIA tabs pattern, all panels rendered and hidden so print shows every semester). The tab strip is the one bold element: the selected tab fills crimson and every tab carries a load meter. Everything else uses IU Cream (#EEEDEB) panels, white cards and thin lines; suggested classes use an open crimson ring instead of blue, so crimson is the only accent. Reason: the lead asked for a shorter, cleaner, trendier page in IU colors.
 
+### Decision: Course map as a hand-drawn SVG radial tree
+The map lays out its own radial tree (each subtree gets an angle range in proportion to its leaves; one ring per level) and draws it as SVG, so it adds no package. Related classes come from the same matcher with the picked class's text as the query; replacements use all picks together, so the map leans further toward the student's choices with each pick. The map saves in `SavedRoadmap.map`, so it survives reloads with the roadmap. Picks become a new saved roadmap rather than replacing the current one, so nothing is lost. Motion: a new branch draws in and its node pops, as a response to the student's pick.
+
 ## Risks / Trade-offs
 
 - [Model download blocked or slow] → keyword matching takes over, logged as `matcher_fallback`.

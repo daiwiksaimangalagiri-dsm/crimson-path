@@ -3,7 +3,7 @@
 import termRows from "./data/terms.json" with { type: "json" };
 import programDepts from "./data/program-depts.json" with { type: "json" };
 import { catalog as defaultCatalog, detectCodes, firstNum, GENED_AREAS, genedOf, level, norm, parseCodes, type Catalog } from "./catalog.ts";
-import { dept, type Ranker, words } from "./match.ts";
+import { courseText, dept, type Ranker, words } from "./match.ts";
 import { checkPlan } from "./plan.ts";
 import { upcomingTerms } from "./programs.ts";
 import type { ChatRequest, ChatResponse, Course, Detected, Mode, Plan, PlanItem, Profile, RoadmapResponse } from "./schemas.ts";
@@ -294,4 +294,48 @@ export async function replyToChat(r: ChatRequest, rank: Ranker, now: Date, cat: 
   }
 
   return say(`I didn't catch that. ${HELP}`);
+}
+
+// ---- Course map ----
+
+// The best classes for a query (a picked class's text, or everything picked so far) that aren't excluded.
+export async function suggestClasses(query: string, p: Profile, rank: Ranker, exclude: Set<string>, n: number, cat: Catalog = defaultCatalog): Promise<Course[]> {
+  const ctx: Ctx = { cat, p, scores: await rank(query), taken: new Set(p.taken.map(norm)), inPlan: new Set([...exclude].map(norm)) };
+  const out: Course[] = [];
+  for (let i = 0; i < n; i++) {
+    const c = best(ctx, eligible(ctx, 499, 5));
+    if (!c) break;
+    out.push(c);
+    ctx.inPlan.add(norm(c.code));
+  }
+  return out;
+}
+
+export const relatedClasses = (code: string, p: Profile, rank: Ranker, exclude: Set<string>, n: number, cat: Catalog = defaultCatalog): Promise<Course[]> => {
+  const c = cat.byCode.get(norm(code))?.[0];
+  return c ? suggestClasses(courseText(c), p, rank, new Set([...exclude, code]), n, cat) : Promise.resolve([]);
+};
+
+// A roadmap made of only the picked classes. Classes already in the plan keep their semester;
+// new ones go to the lightest semester through graduation.
+export function planFromPicks(picks: string[], base: { plan: Plan; detected: Detected[]; mode: Mode }, p: Profile, now: Date, cat: Catalog = defaultCatalog): Plan {
+  const terms = [...new Set([...base.plan.semesters.map((t) => t.term), ...planTerms(p, now)])].sort((a, b) => ORDER(a) - ORDER(b));
+  const semesters = terms.map((term) => ({ term, items: [] as PlanItem[] }));
+  const inPlan = new Map(base.plan.semesters.flatMap((t) => t.items.map((i) => [i.code, { term: t.term, item: i }] as const)));
+  const fresh: Course[] = [];
+  for (const code of picks) {
+    const had = inPlan.get(code);
+    const c = cat.byCode.get(norm(code))?.[0];
+    if (had) semesters.find((t) => t.term === had.term)?.items.push(had.item);
+    else if (c) fresh.push(c);
+  }
+  for (const c of fresh) {
+    const term = [...semesters].filter((t) => !t.term.startsWith("Summer")).sort((a, b) => creditsOf(a.items) - creditsOf(b.items) || ORDER(a.term) - ORDER(b.term))[0];
+    term?.items.push(itemOf(c, "suggested", term.term, "You picked this on your course map.", fitOf(c, p)));
+  }
+  const plan: Plan = {
+    profile_summary: `Your own roadmap: ${picks.length} ${picks.length === 1 ? "class" : "classes"} you picked on your course map, through ${terms.at(-1) ?? p.gradTerm}.`,
+    suggestions: base.plan.suggestions, semesters, ask_advisor: base.plan.ask_advisor,
+  };
+  return checkPlan(cat, plan, base.detected, base.mode, p.taken);
 }

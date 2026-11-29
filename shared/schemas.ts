@@ -98,6 +98,12 @@ export const ChatRequestSchema = z.object({
 });
 export type ChatRequest = z.infer<typeof ChatRequestSchema>;
 
+// The student's course map: a tree of classes they pick from; picking a class grows related ones.
+export const MapNodeSchema = z.object({ code: z.string(), parent: z.string(), picked: z.boolean(), why: z.string() });
+export type MapNode = z.infer<typeof MapNodeSchema>;
+export const CourseMapSchema = z.object({ nodes: z.array(MapNodeSchema).max(200), dismissed: z.array(z.string()).max(500) });
+export type CourseMap = z.infer<typeof CourseMapSchema>;
+
 // A roadmap kept in the browser so the student can come back and keep changing it.
 export const SavedRoadmapSchema = z.object({
   id: z.string(),
@@ -108,6 +114,7 @@ export const SavedRoadmapSchema = z.object({
   detected: z.array(DetectedSchema),
   plan: PlanSchema,
   chat: z.array(ChatMessageSchema).catch([]),
+  map: CourseMapSchema.optional().catch(undefined),
 });
 export type SavedRoadmap = z.infer<typeof SavedRoadmapSchema>;
 

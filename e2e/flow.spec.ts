@@ -63,6 +63,17 @@ test("quiz, classes taken, build, chat change, saved roadmap", async ({ page }) 
   await page.emulateMedia({ colorScheme: "dark" });
   await shot(page, "5-dark");
 
+  // Course map: pick two classes, each grows related ones, then make a roadmap from the picks.
+  await page.getByRole("radio", { name: "Course map" }).click();
+  await page.getByRole("button", { name: /^INFO-I 201 /, pressed: false }).click();
+  await expect(page.getByRole("button", { name: /^INFO-I 201 /, pressed: true })).toBeVisible();
+  await page.getByRole("button", { name: /^CSCI-C 200 /, pressed: false }).click();
+  await expect(page.getByText(/^2 picked/)).toBeVisible();
+  await page.getByRole("button", { name: /^INFO-I 201 /, pressed: true }).focus();
+  await page.waitForTimeout(700); // let the grow animation finish before the screenshot
+  await shot(page, "7-map");
+  await page.getByRole("radio", { name: "Semesters" }).click();
+
   // The roadmap, its chat change and its new name survive a reload.
   await page.getByRole("textbox", { name: "Roadmap name" }).fill("UX plan with a lighter fall");
   await page.reload();

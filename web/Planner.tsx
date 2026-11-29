@@ -4,6 +4,7 @@ import { catalog, firstNum, GENED_AREAS, genedOf, norm } from "../shared/catalog
 import { upcomingTerms } from "../shared/programs.ts";
 import type { ChatMessage, Mode, Plan, Profile, SavedRoadmap } from "../shared/schemas.ts";
 import { createChatReply, createRoadmap, deleteSavedRoadmap, listSavedRoadmaps, updateSavedRoadmap } from "./api.ts";
+import { CourseMap } from "./CourseMap.tsx";
 import { getRanker } from "./semantic.ts";
 
 const SAMPLE_NOTES = `Career coach meeting, Nov 20
@@ -167,7 +168,7 @@ export function Planner({ profile, onRetake, onEditTaken }: { profile: Profile; 
             <p>Your roadmap will appear here, one semester at a time.</p>
           </div>
         )}
-        {!building && built && <Roadmap key={built.id} built={built} profile={profile} onChange={keep} />}
+        {!building && built && <Roadmap key={built.id} built={built} profile={profile} onChange={keep} onCreate={keep} />}
       </section>
     </main>
   );
@@ -182,8 +183,9 @@ function PathGlyph() {
   );
 }
 
-function Roadmap({ built, profile, onChange }: { built: Built; profile: Profile; onChange: (r: Built) => void }) {
+function Roadmap({ built, profile, onChange, onCreate }: { built: Built; profile: Profile; onChange: (r: Built) => void; onCreate: (r: Built) => void }) {
   const { plan, mode } = built;
+  const [view, setView] = useState<"semesters" | "map">("semesters");
   const onPlan = (p: Plan) => onChange({ ...built, plan: p });
   const drop = (term: string, code: string, name: string) => onPlan({
     ...plan,
@@ -242,7 +244,15 @@ function Roadmap({ built, profile, onChange }: { built: Built; profile: Profile;
         </dl>
       </header>
 
-      {plan.semesters.length === 0 || !current
+      {plan.semesters.length > 0 && (
+        <div className="views" role="radiogroup" aria-label="View">
+          {([["semesters", "Semesters"], ["map", "Course map"]] as const).map(([v, label]) => (
+            <button key={v} type="button" role="radio" aria-checked={view === v} onClick={() => setView(v)}>{label}</button>
+          ))}
+        </div>
+      )}
+
+      {view === "map" && plan.semesters.length > 0 ? <CourseMap built={built} profile={profile} onChange={onChange} onCreate={onCreate} /> : plan.semesters.length === 0 || !current
         ? <p className="hint">No matching classes were found in the catalog. Ask your advisor which courses fit these goals.</p>
         : (
           <section className="semesters" aria-label="Semesters">

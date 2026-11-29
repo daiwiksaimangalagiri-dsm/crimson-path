@@ -69,3 +69,18 @@ The system SHALL show the roadmap one semester at a time, with a tab for each se
 #### Scenario: Topic courses
 - **WHEN** a counselor's code matches several catalog classes that share one code
 - **THEN** Ask your advisor lists that code once
+
+### Requirement: Course map
+The system SHALL offer a Course map view next to Semesters: a radial tree with the student at the center, branches for the counselor's picks and the suggested classes (up to 10), and the plan's classes as leaves. Selecting a class SHALL pick it; picking a class SHALL grow up to 3 related classes from it (by meaning), up to 5 levels deep and 120 classes. Unpicking SHALL remove classes that grew from it unless something further out was picked. Not for me SHALL remove a class and offer one closer to the student's picks. More like my picks SHALL add 3 classes matching everything picked so far. The map SHALL show the picked count, credits and GenEd areas, save with the roadmap, and Make my picks a roadmap SHALL add a new saved roadmap of only the picked classes, keeping each class's semester when it was already planned and putting new ones in the lightest semester.
+
+#### Scenario: Pick a class
+- **WHEN** the student selects INFO-I 201 on the map
+- **THEN** it shows as picked and 3 related classes grow from it
+
+#### Scenario: Dismiss a class
+- **WHEN** the student chooses Not for me on a class
+- **THEN** it leaves the map, isn't offered again, and another class matching their picks takes its place
+
+#### Scenario: Build from picks
+- **WHEN** the student picks INFO-I 201 and three related classes and chooses Make my picks a roadmap
+- **THEN** a new saved roadmap opens with those four classes, INFO-I 201 in its original semester, and the earlier roadmap stays in Saved roadmaps

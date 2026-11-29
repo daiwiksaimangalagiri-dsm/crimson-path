@@ -13,6 +13,7 @@ The lead wants CrimsonPath open to the public. With the Claude API, every visito
 - The free planner is the default. The Claude server stays for local use with `VITE_PLANNER=claude` and an API key.
 - Publish the site free on GitHub Pages from `main` after the checks pass.
 - Show the roadmap as semester tabs, each with its credits and a load meter, and restyle the app in IU Crimson and IU Cream: a light header with a crimson rule, one overview panel for the summary and figures, cream GenEd chips, pill buttons. On phones the roadmap comes first.
+- Add a Course map view: a radial tree where the student picks classes from the counselor's picks and suggestions, each pick grows related classes, dismissed classes are replaced by ones closer to their picks, and the picks become a new roadmap.
 
 ## Capabilities
 

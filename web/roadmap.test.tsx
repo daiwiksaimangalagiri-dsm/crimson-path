@@ -62,6 +62,21 @@ describe("roadmap", () => {
     expect(localStorage.getItem("crimsonpath_roadmaps_v1")).toBe("[]");
   });
 
+  it("grows the course map from picks and turns picks into a new roadmap", async () => {
+    await build();
+    fireEvent.click(screen.getByRole("radio", { name: "Course map" }));
+    const pick = screen.getByRole("button", { name: /^INFO-I 201 /, pressed: false });
+    const before = screen.getAllByRole("button", { pressed: false }).length;
+    fireEvent.click(pick);
+    await screen.findByRole("button", { name: /^INFO-I 201 .*picked$/, pressed: true });
+    expect(screen.getAllByRole("button", { pressed: false }).length).toBe(before - 1 + 3); // 3 related classes grew
+
+    fireEvent.click(screen.getByRole("button", { name: "Make my picks a roadmap" }));
+    expect(await screen.findByText(/^Your own roadmap: 1 class you picked/)).toBeTruthy();
+    expect(screen.getByRole("textbox", { name: "Roadmap name" })).toHaveProperty("value", expect.stringMatching(/^My course map/));
+    expect(screen.getAllByRole("button", { name: /Delete/ })).toHaveLength(2); // both roadmaps saved
+  });
+
   it("counts days to the next dated deadline", () => {
     expect(nextDeadline(plan, new Date("2026-11-25T00:00:00"))?.days).toBe(47);
   });

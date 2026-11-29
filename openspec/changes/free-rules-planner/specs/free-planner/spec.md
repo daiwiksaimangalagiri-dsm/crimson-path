@@ -71,11 +71,15 @@ The system SHALL show the roadmap one semester at a time, with a tab for each se
 - **THEN** Ask your advisor lists that code once
 
 ### Requirement: Course map
-The system SHALL offer a Course map view next to Semesters: a radial tree with the student at the center, branches for the counselor's picks and the suggested classes (up to 10), and the plan's classes as leaves. Selecting a class SHALL pick it; picking a class SHALL grow up to 3 related classes from it (by meaning), up to 5 levels deep and 120 classes. Unpicking SHALL remove classes that grew from it unless something further out was picked. Not for me SHALL remove a class and offer one closer to the student's picks. More like my picks SHALL add 3 classes matching everything picked so far. The map SHALL show the picked count, credits and GenEd areas, save with the roadmap, and Make my picks a roadmap SHALL add a new saved roadmap of only the picked classes, keeping each class's semester when it was already planned and putting new ones in the lightest semester.
+The system SHALL offer a Course map view next to Semesters: a left-to-right tree of cards, each showing the course code, credits and title, starting from the student, with branches for the counselor's picks and the suggested classes (up to 10). The whole map SHALL show those two levels, with a count on any class that has grown more. Selecting a class SHALL focus the map on it: only that class and what grew from it stay on the map, and a path above the map (You, branch, class) SHALL step back up; Show whole map returns to the start. On narrow screens the map SHALL show as an indented outline. Selecting a class that isn't picked SHALL pick it; picking a class SHALL grow up to 3 related classes from it (by meaning), up to 5 levels deep and 120 classes. Unpicking SHALL remove classes that grew from it unless something further out was picked. Not for me SHALL remove a class and offer one closer to the student's picks. More like my picks SHALL add 3 classes matching everything picked so far. The map SHALL show the picked count, credits and GenEd areas, save with the roadmap, and Make my picks a roadmap SHALL add a new saved roadmap of only the picked classes, keeping each class's semester when it was already planned and putting new ones in the lightest semester.
 
 #### Scenario: Pick a class
 - **WHEN** the student selects INFO-I 201 on the map
-- **THEN** it shows as picked and 3 related classes grow from it
+- **THEN** it shows as picked, 3 related classes grow from it, the other classes leave the view, and the path reads You, Counselor's picks, INFO-I 201
+
+#### Scenario: Step back
+- **WHEN** the student chooses Show whole map
+- **THEN** every class from the first two levels is back, and INFO-I 201 shows +3 for the classes that grew from it
 
 #### Scenario: Dismiss a class
 - **WHEN** the student chooses Not for me on a class

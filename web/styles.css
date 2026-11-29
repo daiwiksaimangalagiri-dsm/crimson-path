@@ -290,30 +290,41 @@ input:focus, textarea:focus { border-color: var(--crimson); outline: none; box-s
 /* Course map: a radial tree on orbit rings. Picked classes fill crimson and their branches thicken. */
 .coursemap { display: grid; gap: 14px; }
 .coursemap > .hint { margin: 0; }
-.map-stage { background: radial-gradient(circle at center, var(--card) 0 30%, var(--limestone) 100%); border: 1px solid var(--line); border-radius: var(--r-lg); overflow: auto; }
-.map-stage svg { display: block; width: 100%; min-width: 600px; height: auto; max-height: 720px; margin: 0 auto; }
+.map-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-size: 14px; color: var(--slate); min-height: 32px; }
+.map-bar ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.map-bar li { display: inline-flex; align-items: center; gap: 4px; }
+.map-bar li + li::before { content: "›"; color: var(--slate); padding: 0 2px; }
+.map-bar li button { border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 4px 12px; min-height: 32px; cursor: pointer; font-weight: 600; font-size: 13.5px; }
+.map-bar li button:hover { border-color: var(--crimson); color: var(--crimson); }
+.map-bar [aria-current] { font-weight: 700; color: var(--ink); padding: 4px 6px; }
+.map-stage { background: var(--limestone); background-image: radial-gradient(color-mix(in srgb, var(--ink) 10%, transparent) 1px, transparent 1px); background-size: 22px 22px; border: 1px solid var(--line); border-radius: var(--r-lg); overflow: auto; max-height: 640px; }
 .map-stage[aria-busy="true"] { cursor: progress; }
-.orbit { fill: none; stroke: var(--line); stroke-dasharray: 2 6; }
-.edge { fill: none; stroke: color-mix(in srgb, var(--crimson) 30%, var(--line)); stroke-width: 1.5; stroke-dasharray: 1; animation: grow-edge 0.5s ease-out both; }
+.map-canvas { position: relative; margin: 0 auto; }
+.map-canvas svg { position: absolute; inset: 0; overflow: visible; }
+.edge { fill: none; stroke: color-mix(in srgb, var(--crimson) 35%, var(--line)); stroke-width: 2; transition: d 0.35s ease; }
 .edge.on { stroke: var(--crimson); stroke-width: 3.5; }
-@keyframes grow-edge { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
-.hub circle { fill: var(--crimson); }
-.hub text { fill: #fff; font-weight: 800; font-size: 22px; text-anchor: middle; letter-spacing: -0.02em; }
-.hub .sub { font-size: 12px; font-weight: 500; }
-.branch rect { fill: var(--card); stroke: var(--crimson); stroke-width: 1.5; }
-.branch text { fill: var(--crimson); font-weight: 700; font-size: 14px; text-anchor: middle; }
-.leaf { cursor: pointer; outline: none; }
-.leaf .dot { fill: var(--card); stroke: var(--crimson); stroke-width: 2.5; transform-box: fill-box; transform-origin: center; animation: pop 0.35s 0.2s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
-.leaf.c .dot { stroke-width: 4; }
-.leaf .halo { fill: none; stroke: none; }
-.leaf text { fill: var(--ink); font-size: 14px; font-weight: 600; paint-order: stroke; stroke: var(--card); stroke-width: 5px; stroke-linejoin: round; }
-.leaf:hover .dot { fill: var(--crimson-soft); }
-.leaf.picked .dot { fill: var(--crimson); }
-.leaf.picked text { fill: var(--crimson); font-weight: 800; }
-.leaf .tick { fill: none; stroke: #fff; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
-.leaf.sel .halo, .leaf:focus-visible .halo { stroke: var(--focus); stroke-width: 3; }
-@keyframes pop { from { transform: scale(0); } }
-@media (prefers-reduced-motion: reduce) { .edge, .leaf .dot { animation: none; } }
+.mnode { position: absolute; display: grid; align-content: center; text-align: left; border-radius: var(--r); cursor: pointer; transition: left 0.35s ease, top 0.35s ease, background 0.15s, border-color 0.15s; animation: node-in 0.3s ease-out both; font: inherit; color: inherit; }
+@keyframes node-in { from { opacity: 0; transform: translateX(-12px); } }
+@media (prefers-reduced-motion: reduce) { .mnode, .edge { transition: none; animation: none; } }
+.mnode.hub { background: var(--crimson); color: #fff; border: 0; border-radius: var(--r-lg); padding: 10px 14px; }
+.mnode.hub b { font-size: 20px; letter-spacing: -0.02em; line-height: 1.1; }
+.mnode.hub span { font-size: 12px; opacity: 0.9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .mnode.hub { color: #181716; } }
+.mnode.branch { background: var(--card); border: 1.5px solid var(--crimson); border-radius: 999px; color: var(--crimson); font-weight: 700; font-size: 14px; justify-content: center; text-align: center; }
+.mnode.branch.sel { background: var(--crimson-soft); }
+.mnode.leaf { background: var(--card); border: 1px solid var(--line); padding: 8px 12px; gap: 2px; box-shadow: 0 1px 2px rgb(35 31 28 / 0.06); }
+.mnode.leaf:hover { border-color: var(--crimson); }
+.mnode.leaf.c { box-shadow: inset 3px 0 0 var(--crimson); }
+.mnode.leaf .top { display: flex; align-items: center; gap: 8px; font-size: 13.5px; }
+.mnode.leaf small { color: var(--slate); font-size: 12px; }
+.mnode.leaf .tick { margin-left: auto; font-style: normal; font-weight: 800; }
+.mnode.leaf .more { margin-left: auto; font-style: normal; font-size: 11.5px; font-weight: 700; padding: 0 7px; border-radius: 999px; background: var(--card); color: var(--crimson); }
+.mnode.leaf .more + .tick { margin-left: 0; }
+.mnode.leaf .name { font-size: 13px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.mnode.leaf.picked { background: var(--crimson); border-color: var(--crimson); color: #fff; }
+.mnode.leaf.picked small { color: rgb(255 255 255 / 0.85); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .mnode.leaf.picked { color: #181716; } :root:not([data-theme="light"]) .mnode.leaf.picked small { color: rgb(24 23 22 / 0.8); } }
+.mnode.sel { outline: 3px solid var(--focus); outline-offset: 3px; }
 .map-side { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; align-items: start; }
 .map-detail, .map-tally { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 16px; display: grid; gap: 8px; }
 .map-detail p, .map-tally p { margin: 0; }

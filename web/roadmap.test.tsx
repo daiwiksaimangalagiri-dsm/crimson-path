@@ -65,11 +65,16 @@ describe("roadmap", () => {
   it("grows the course map from picks and turns picks into a new roadmap", async () => {
     await build();
     fireEvent.click(screen.getByRole("radio", { name: "Course map" }));
-    const pick = screen.getByRole("button", { name: /^INFO-I 201 /, pressed: false });
-    const before = screen.getAllByRole("button", { pressed: false }).length;
-    fireEvent.click(pick);
-    await screen.findByRole("button", { name: /^INFO-I 201 .*picked$/, pressed: true });
-    expect(screen.getAllByRole("button", { pressed: false }).length).toBe(before - 1 + 3); // 3 related classes grew
+    expect(screen.getByRole("button", { name: /^CSCI-C 200 / })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /^INFO-I 201 /, pressed: false }));
+    await screen.findByRole("button", { name: /^INFO-I 201 .*, picked$/, pressed: true });
+    // Focused on the pick: its path and the 3 related classes that grew from it; other classes step aside.
+    expect(screen.getAllByRole("button", { pressed: false })).toHaveLength(3);
+    expect(screen.queryByRole("button", { name: /^CSCI-C 200 / })).toBeNull();
+    expect(screen.getByRole("navigation", { name: "Map path" }).textContent).toBe("YouCounselor's picksINFO-I 201Show whole map");
+    expect(screen.queryByText("Suggested for you", { selector: ".branch" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Show whole map" }));
+    expect(screen.getByRole("button", { name: /^CSCI-C 200 / })).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Make my picks a roadmap" }));
     expect(await screen.findByText(/^Your own roadmap: 1 class you picked/)).toBeTruthy();

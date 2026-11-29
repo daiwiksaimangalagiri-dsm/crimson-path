@@ -67,11 +67,15 @@ test("quiz, classes taken, build, chat change, saved roadmap", async ({ page }) 
   await page.getByRole("radio", { name: "Course map" }).click();
   await page.getByRole("button", { name: /^INFO-I 201 /, pressed: false }).click();
   await expect(page.getByRole("button", { name: /^INFO-I 201 /, pressed: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^CSCI-C 200 / })).toHaveCount(0); // focused on INFO-I 201
+  await page.waitForTimeout(500); // let cards settle before the screenshot
+  await shot(page, "7-map-focus");
+  await page.getByRole("button", { name: "Show whole map" }).click();
   await page.getByRole("button", { name: /^CSCI-C 200 /, pressed: false }).click();
   await expect(page.getByText(/^2 picked/)).toBeVisible();
-  await page.getByRole("button", { name: /^INFO-I 201 /, pressed: true }).focus();
-  await page.waitForTimeout(700); // let the grow animation finish before the screenshot
-  await shot(page, "7-map");
+  await page.getByRole("button", { name: "Show whole map" }).click();
+  await page.waitForTimeout(500);
+  await shot(page, "7-map-whole");
   await page.getByRole("radio", { name: "Semesters" }).click();
 
   // The roadmap, its chat change and its new name survive a reload.

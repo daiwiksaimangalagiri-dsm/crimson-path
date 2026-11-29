@@ -67,12 +67,31 @@ The system SHALL answer chat messages without AI: add a class on a topic or GenE
 - **WHEN** the student types "tell me a joke"
 - **THEN** the plan doesn't change and the reply lists the supported requests
 
+### Requirement: App shell
+The roadmap SHALL sit in an app shell with a left sidebar, a top bar, the current view and a class details panel. The sidebar SHALL hold the roadmap switcher (saved roadmaps, delete, New roadmap), the views (Semesters, Course map, Progress), the assistant chat and the profile. The sidebar SHALL collapse to an icon rail with its toggle or the [ key, and remember that choice in the browser. The top bar SHALL show breadcrumbs for the roadmap, view and semester or course map path, the credits so far and planned out of 120, and a command menu (⌘K or Ctrl+K) that switches views, opens saved roadmaps and runs actions. Selecting a class SHALL open its details beside the view, with its semester (movable for planned classes), credits, GenEd areas, source, deadline, reason and description, and its actions. The 1, 2 and 3 keys SHALL switch views and Escape SHALL close the top layer. View changes SHALL animate where the browser supports view transitions, and every animation SHALL stop when the student asks for reduced motion. On narrow screens the sidebar SHALL open as a drawer from a menu button and class details as a bottom sheet. With no roadmap yet, the view SHALL show the roadmap composer; New roadmap SHALL open it in a dialog.
+
+#### Scenario: Collapse the sidebar
+- **WHEN** the student presses [
+- **THEN** the sidebar shrinks to an icon rail and the plan widens, and pressing [ again restores it
+
+#### Scenario: Jump with the command menu
+- **WHEN** the student presses ⌘K, types "progress" and presses Enter
+- **THEN** the Progress view opens with credits, GenEd areas, advisor questions and the counselor's suggestions
+
+#### Scenario: Move a class from its details
+- **WHEN** the student selects INFO-I 201 and picks Fall 2027 in its Semester field
+- **THEN** INFO-I 201 moves to Fall 2027 and that semester opens
+
+#### Scenario: Phone
+- **WHEN** the screen is 375px wide
+- **THEN** the sidebar is hidden behind a menu button, and selecting a class opens a bottom sheet
+
 ### Requirement: Semesters show as tabs
-The system SHALL show the roadmap one semester at a time, with a tab for each semester that shows its credits and a load meter against the student's target. The first semester SHALL open by default; a chat change SHALL open the semester it changed. Tabs SHALL work with the arrow, Home and End keys. Printing SHALL show every semester. On phones the roadmap SHALL appear above the profile and input once it exists.
+The Semesters view SHALL show the roadmap one semester at a time, with a tab for each semester that shows its credits and a load meter against the student's target. The first semester SHALL open by default; a chat change SHALL open the semester it changed. Tabs SHALL work with the arrow, Home and End keys. Classes SHALL show as compact rows with code, title, GenEd tags and credits. A count of advisor questions SHALL link to the Progress view. Printing SHALL show every semester.
 
 #### Scenario: Pick a semester
 - **WHEN** the student selects the Fall 2028 tab
-- **THEN** only Fall 2028's classes show, with its dates and credit load
+- **THEN** only Fall 2028's classes show, with its dates and credit load, and the breadcrumb ends in Fall 2028
 
 #### Scenario: Chat adds a class
 - **WHEN** the student types "add a photography class in fall 2027"
@@ -80,18 +99,18 @@ The system SHALL show the roadmap one semester at a time, with a tab for each se
 
 #### Scenario: Over the target
 - **WHEN** a semester's credits exceed the student's target
-- **THEN** its tab and its panel say so in crimson
+- **THEN** its tab and its header flag it
 
 #### Scenario: Topic courses
 - **WHEN** a counselor's code matches several catalog classes that share one code
 - **THEN** Ask your advisor lists that code once
 
 ### Requirement: Course map
-The system SHALL offer a Course map view next to Semesters: a left-to-right tree of cards, each showing the course code, credits and title, starting from the student, with branches for the counselor's picks and the suggested classes (up to 10). The whole map SHALL show those two levels, with a count on any class that has grown more. Selecting a class SHALL focus the map on it: only that class and what grew from it stay on the map, and a path above the map (You, branch, class) SHALL step back up; Show whole map returns to the start. On narrow screens the map SHALL show as an indented outline. Selecting a class that isn't picked SHALL pick it; picking a class SHALL grow up to 3 related classes from it (by meaning), up to 5 levels deep and 120 classes. Unpicking SHALL remove classes that grew from it unless something further out was picked. Not for me SHALL remove a class and offer one closer to the student's picks. More like my picks SHALL add 3 classes matching everything picked so far. The map SHALL show the picked count, credits and GenEd areas, save with the roadmap, and Make my picks a roadmap SHALL add a new saved roadmap of only the picked classes, keeping each class's semester when it was already planned and putting new ones in the lightest semester.
+The system SHALL offer a Course map view: a map of cards, each showing a course code, credits and title. The whole map SHALL show the student at the center with the counselor's picks and up to 10 suggested classes split evenly to the left and right, and a +N count on any class that has grown more. The map SHALL scale to fit the view (scrolling only below 55%). Selecting a class SHALL focus the map on it: only that class and what grew from it stay on the map, the top bar breadcrumb SHALL show the path (Course map, then each class above it), and selecting Course map in the breadcrumb or Show whole map returns to the start. Selecting a class that isn't picked SHALL pick it; picking a class SHALL grow up to 3 related classes from it (by meaning), up to 5 levels deep and 120 classes. Unpicking SHALL remove classes that grew from it unless something further out was picked. Not for me SHALL remove a class and offer one closer to the student's picks. More like my picks SHALL add 3 classes matching everything picked so far. The map SHALL show the picked count, credits and GenEd areas, save with the roadmap, and Make my picks a roadmap SHALL add a new saved roadmap of only the picked classes, keeping each class's semester when it was already planned and putting new ones in the lightest semester.
 
 #### Scenario: Pick a class
 - **WHEN** the student selects INFO-I 201 on the map
-- **THEN** it shows as picked, 3 related classes grow from it, the other classes leave the view, and the path reads You, Counselor's picks, INFO-I 201
+- **THEN** it shows as picked, 3 related classes grow from it, the other classes leave the view, the breadcrumb ends in Course map, INFO-I 201, and its details open with Unpick
 
 #### Scenario: Step back
 - **WHEN** the student chooses Show whole map

@@ -15,6 +15,8 @@ The lead wants CrimsonPath open to the public. With the Claude API, every visito
 - Show the roadmap as semester tabs, each with its credits and a load meter, and restyle the app in IU Crimson and IU Cream: a light header with a crimson rule, one overview panel for the summary and figures, cream GenEd chips, pill buttons. On phones the roadmap comes first.
 - Add a Course map view: a radial tree where the student picks classes from the counselor's picks and suggestions, each pick grows related classes, dismissed classes are replaced by ones closer to their picks, and the picks become a new roadmap.
 
+- Reimagine the layout as a calm app shell (requested 2026-11-28): a collapsible left sidebar with the roadmap switcher, views and the assistant chat; a top bar with breadcrumbs, credits and a ⌘K command menu; a class details panel; Semesters, Course map and Progress views; Inter at 13px with line icons, soft borders and IU Crimson only for state; view transitions. No new packages.
+
 ## Capabilities
 
 ### New Capabilities

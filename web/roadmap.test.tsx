@@ -14,72 +14,99 @@ const plan = PlanSchema.parse({ profile_summary: "Tailored.", suggestions: [], a
   { term: "Spring 2027", items: [{ type: "class", origin: "counselor", name: "X", code: "INFO-I 201", deadline: "Before Spring 2027 classes begin (Jan 11, 2027)", reason: "r", fit: "", credits: "4", offered: "" }] }] });
 
 afterEach(() => { cleanup(); localStorage.clear(); });
+const click = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
+const code = (c: string) => screen.queryByText(c, { selector: ".code" });
+const mount = () => render(<Planner profile={profile} onRetake={vi.fn()} onEditTaken={vi.fn()} />);
 
 async function build() {
-  render(<Planner profile={profile} onRetake={vi.fn()} onEditTaken={vi.fn()} />);
-  fireEvent.click(screen.getByRole("button", { name: "Try sample notes" }));
-  fireEvent.click(screen.getByRole("button", { name: "Build my roadmap" }));
-  await screen.findByText(/Built from your counselor's notes/);
+  mount();
+  click("Try sample notes");
+  click(/^Build my roadmap/);
+  await screen.findByRole("textbox", { name: "Roadmap name" });
 }
 
 describe("roadmap", () => {
-  it("doesn't build from an empty box", () => {
-    render(<Planner profile={profile} onRetake={vi.fn()} onEditTaken={vi.fn()} />);
-    fireEvent.click(screen.getByRole("button", { name: "Build my roadmap" }));
-    expect(screen.getByText(/Your roadmap will appear here/)).toBeTruthy();
+  it("starts with the composer and doesn't build from an empty box", () => {
+    mount();
+    expect(screen.getByRole("heading", { name: "Build your first roadmap" })).toBeTruthy();
+    click(/^Build my roadmap/);
     expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Counselor notes" }));
+    expect(screen.queryByRole("textbox", { name: "Roadmap name" })).toBeNull();
   });
 
-  it("builds a free roadmap with the counselor's picks and flags unknown codes", async () => {
+  it("builds a roadmap, opens class details, and lists advisor questions under Progress", async () => {
     await build();
-    expect(screen.getByText("INFO-I 201", { selector: ".code" })).toBeTruthy();
+    expect(code("INFO-I 201")).toBeTruthy();
+    expect(screen.getByRole("navigation", { name: "Breadcrumb" }).textContent).toMatch(/SemestersSpring 2027$/);
+    fireEvent.click(code("INFO-I 201") ?? document.body);
+    expect(screen.getByRole("complementary", { name: "Class details" }).textContent).toMatch(/Your counselor named this class/);
+    fireEvent.change(screen.getByRole("combobox", { name: "Move to semester" }), { target: { value: "Fall 2027" } });
+    expect(screen.getByRole("tab", { name: /Fall 2027/, selected: true })).toBeTruthy();
+    expect(screen.getByRole("navigation", { name: "Breadcrumb" }).textContent).toMatch(/Fall 2027$/);
+    expect(screen.getByRole("tabpanel", { name: /Fall 2027/ }).textContent).toContain("INFO-I 201");
+    click(/^Progress/);
     expect(screen.getByText("INFO-H 400")).toBeTruthy(); // not in the catalog, so Ask your advisor
   });
 
-  it("answers chat with phrase rules and keeps the change", async () => {
+  it("answers in the assistant and keeps the change", async () => {
     await build();
-    fireEvent.click(screen.getByRole("button", { name: "Why these classes?" }));
+    click("Why these classes?");
     expect(await screen.findByText(/INFO-I 201: Your counselor named this class/)).toBeTruthy();
     fireEvent.change(screen.getByRole("textbox", { name: "Your question or change" }), { target: { value: "drop CSCI-C 200" } });
-    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    click("Send");
     expect(await screen.findByText("Removed CSCI-C 200 from your plan.")).toBeTruthy();
-    expect(screen.queryByText("CSCI-C 200", { selector: ".code" })).toBeNull();
+    expect(code("CSCI-C 200")).toBeNull();
   });
 
   it("saves the roadmap, reopens it after a reload, and keeps edits", async () => {
     await build();
-    expect(screen.getByRole("button", { name: /^Informatics roadmap/ })).toBeTruthy(); // listed under Saved roadmaps
+    click("Switch roadmap");
+    expect(screen.getByRole("menuitem", { name: /^Informatics roadmap/ })).toBeTruthy();
+    click("Switch roadmap");
     fireEvent.change(screen.getByRole("textbox", { name: "Roadmap name" }), { target: { value: "My UX plan" } });
-    fireEvent.click(screen.getByRole("button", { name: "Remove INFO-I 201 from this plan" }));
+    fireEvent.click(code("INFO-I 201") ?? document.body);
+    click("Remove INFO-I 201 from this plan");
     cleanup();
 
-    render(<Planner profile={profile} onRetake={vi.fn()} onEditTaken={vi.fn()} />);
+    mount();
     expect(screen.getByRole("textbox", { name: "Roadmap name" })).toHaveProperty("value", "My UX plan");
-    expect(screen.queryByText("INFO-I 201", { selector: ".code" })).toBeNull();
+    expect(code("INFO-I 201")).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "Delete My UX plan" }));
-    expect(screen.getByText(/Your roadmap will appear here/)).toBeTruthy();
+    click("Switch roadmap");
+    click("Delete My UX plan");
+    expect(screen.getByRole("heading", { name: "Build your first roadmap" })).toBeTruthy();
     expect(localStorage.getItem("crimsonpath_roadmaps_v1")).toBe("[]");
   });
 
-  it("grows the course map from picks and turns picks into a new roadmap", async () => {
+  it("grows the course map from picks, shows the path in the breadcrumb, and makes a new roadmap", async () => {
     await build();
-    fireEvent.click(screen.getByRole("radio", { name: "Course map" }));
+    click(/^Course map/);
     expect(screen.getByRole("button", { name: /^CSCI-C 200 / })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /^INFO-I 201 /, pressed: false }));
+    click(/^INFO-I 201 .*not picked$/);
     await screen.findByRole("button", { name: /^INFO-I 201 .*, picked$/, pressed: true });
-    // Focused on the pick: its path and the 3 related classes that grew from it; other classes step aside.
+    // Focused on the pick: it and the 3 related classes that grew from it; other classes step aside.
     expect(screen.getAllByRole("button", { pressed: false })).toHaveLength(3);
     expect(screen.queryByRole("button", { name: /^CSCI-C 200 / })).toBeNull();
-    expect(screen.getByRole("navigation", { name: "Map path" }).textContent).toBe("YouCounselor's picksINFO-I 201Show whole map");
-    expect(screen.queryByText("Suggested for you", { selector: ".branch" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Show whole map" }));
+    expect(screen.getByRole("navigation", { name: "Breadcrumb" }).textContent).toMatch(/Course mapINFO-I 201$/);
+    expect(screen.getByRole("button", { name: "Unpick" })).toBeTruthy(); // class details opened beside the map
+    click("Show whole map");
     expect(screen.getByRole("button", { name: /^CSCI-C 200 / })).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "Make my picks a roadmap" }));
+    click("Make my picks a roadmap");
     expect(await screen.findByText(/^Your own roadmap: 1 class you picked/)).toBeTruthy();
     expect(screen.getByRole("textbox", { name: "Roadmap name" })).toHaveProperty("value", expect.stringMatching(/^My course map/));
-    expect(screen.getAllByRole("button", { name: /Delete/ })).toHaveLength(2); // both roadmaps saved
+    click("Switch roadmap");
+    expect(screen.getAllByRole("button", { name: /^Delete / })).toHaveLength(2); // both roadmaps saved
+  });
+
+  it("runs commands from ⌘K", async () => {
+    await build();
+    fireEvent.keyDown(window, { key: "k", metaKey: true });
+    const input = screen.getByRole("combobox");
+    fireEvent.change(input, { target: { value: "progress" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(screen.queryByRole("dialog", { name: "Command menu" })).toBeNull();
+    expect(screen.getByRole("heading", { name: "GenEd areas" })).toBeTruthy();
   });
 
   it("counts days to the next dated deadline", () => {

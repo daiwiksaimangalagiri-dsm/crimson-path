@@ -57,41 +57,64 @@ test("quiz, classes taken, build, chat change, saved roadmap", async ({ page }) 
 
   await shot(page, "3-empty");
   await page.getByRole("button", { name: "Try sample notes" }).click();
-  await page.getByRole("button", { name: "Build my roadmap" }).click();
+  await page.getByRole("button", { name: /^Build my roadmap/ }).click();
   await expect(page.getByText(/Built from your counselor's notes/)).toBeVisible();
-  await page.getByText("INFO-I 201", { exact: true }).click();
-  await expect(page.getByText("Your counselor named this class.").first()).toBeVisible();
+  await page.getByText("INFO-I 201", { exact: true }).first().click();
+  await expect(page.getByRole("complementary", { name: "Class details" })).toContainText("Your counselor named this class.");
+  await page.waitForTimeout(300);
   await shot(page, "4-roadmap");
+  await page.keyboard.press("Escape");
 
+  // The assistant in the sidebar changes the plan and jumps to the semester it touched.
   await page.getByRole("button", { name: "Make it lighter" }).click();
   await expect(page.getByText(/^Took out /)).toBeVisible();
   await page.getByRole("textbox", { name: "Your question or change" }).fill("add a photography class in fall 2027");
   await page.getByRole("button", { name: "Send" }).click();
   await expect(page.getByText(/^Added .* to Fall 2027\.$/)).toBeVisible();
+  await expect(page.getByRole("tab", { name: /Fall 2027/, selected: true })).toBeVisible();
 
-  await page.emulateMedia({ colorScheme: "dark" });
-  await shot(page, "5-dark");
+  // ⌘K jumps to Progress.
+  await page.keyboard.press("Control+k");
+  await page.getByRole("combobox").fill("progress");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: "GenEd areas" })).toBeVisible();
+  await shot(page, "5-progress");
 
-  // Course map: pick two classes, each grows related ones, then make a roadmap from the picks.
-  await page.getByRole("radio", { name: "Course map" }).click();
-  await page.getByRole("button", { name: /^INFO-I 201 /, pressed: false }).click();
-  await expect(page.getByRole("button", { name: /^INFO-I 201 /, pressed: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: /^CSCI-C 200 / })).toHaveCount(0); // focused on INFO-I 201
-  await page.waitForTimeout(500); // let cards settle before the screenshot
+  // Course map: pick a class, follow it, step back through the breadcrumb, pick another.
+  await page.getByRole("button", { name: /^Course map/ }).click();
+  await page.getByRole("button", { name: /^INFO-I 201 .*not picked$/ }).click();
+  await expect(page.getByRole("button", { name: /^INFO-I 201 .*, picked$/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^CSCI-C 200 / })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText("INFO-I 201");
+  await page.waitForTimeout(500);
   await shot(page, "7-map-focus");
-  await page.getByRole("button", { name: "Show whole map" }).click();
-  await page.getByRole("button", { name: /^CSCI-C 200 /, pressed: false }).click();
+  await page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("button", { name: "Course map" }).click();
+  await page.getByRole("button", { name: /^CSCI-C 200 .*not picked$/ }).click();
   await expect(page.getByText(/^2 picked/)).toBeVisible();
   await page.getByRole("button", { name: "Show whole map" }).click();
+  await page.keyboard.press("Escape");
+  await page.emulateMedia({ colorScheme: "dark" });
   await page.waitForTimeout(500);
   await shot(page, "7-map-whole");
-  await page.getByRole("radio", { name: "Semesters" }).click();
+  await page.emulateMedia({ colorScheme: "light" });
 
-  // The roadmap, its chat change and its new name survive a reload.
+  // Collapse the sidebar to a rail with [.
+  await page.getByRole("button", { name: /^Semesters/ }).click();
+  await page.keyboard.press("[");
+  await page.waitForTimeout(350);
+  await page.screenshot({ path: "e2e/.results/8-collapsed-1280.png" });
+  await page.keyboard.press("[");
+
+  // The roadmap, its chat and its new name survive a reload.
   await page.getByRole("textbox", { name: "Roadmap name" }).fill("UX plan with a lighter fall");
   await page.reload();
   await expect(page.getByRole("textbox", { name: "Roadmap name" })).toHaveValue("UX plan with a lighter fall");
   await expect(page.getByText(/^Added .* to Fall 2027\.$/)).toBeVisible();
-  await page.emulateMedia({ colorScheme: "light" });
   await shot(page, "6-saved");
+
+  // Phones: the sidebar opens as a drawer.
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.getByRole("button", { name: "Open menu" }).click();
+  await page.waitForTimeout(350);
+  await page.screenshot({ path: "e2e/.results/9-drawer-375.png" });
 });

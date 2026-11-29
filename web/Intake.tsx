@@ -13,15 +13,6 @@ type Question = { short: string; title: string; hint?: string } & (
   | { kind: "long"; id: "extra" }
 );
 
-// Small glyphs to make long option lists scannable.
-const ICONS: Record<string, string> = {
-  "Tech & software": "💻", "UX & design": "✏️", "Data & analytics": "📊", "Business & finance": "💼", "Marketing & media": "📣",
-  "Health & science": "🧬", "Education & social impact": "🌱", "Law & policy": "⚖️", "Arts & performance": "🎭", "Not sure yet": "🧭",
-  "A full-time job": "💼", "Med, dental or health school": "🩺", "Law school": "⚖️", "Grad school (master's or PhD)": "🎓", "Starting my own business": "🚀",
-  "Heavy math": "➗", "Lots of coding": "⌨️", "Writing-heavy classes": "📝", "Lab sciences": "🧪", "Public speaking": "🎤", "Nothing in particular": "👍",
-  "Take summer classes": "📚", "Internship or job": "🏢", "Study abroad": "✈️", "Taking a break": "🌤️",
-  "Hands-on projects": "🛠️", "Lectures & reading": "📖", "Discussion & writing": "💬", "Labs & research": "🔬",
-};
 
 export const NO_GENED = "None yet";
 export const NO_AVOID = "Nothing in particular";
@@ -132,6 +123,22 @@ export function Quiz({ initial, onDone }: { initial: Profile | null; onDone: (p:
   };
   const firstOpen = QUIZ.findIndex((x) => !answerOf(x, d) && x.kind !== "long");
 
+  // Keyboard: 1–9 pick an option, Enter goes on. Ignored while typing in a field.
+  const keyNext = useRef(next);
+  keyNext.current = next;
+  useEffect(() => {
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      const t = e.target;
+      if (e.metaKey || e.ctrlKey || e.altKey || (t instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(t.tagName) && e.key === "Enter")) return;
+      if (t instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
+      const n = Number(e.key);
+      if (n >= 1 && n <= 9) document.querySelectorAll<HTMLButtonElement>(".options .option")[n - 1]?.click();
+      else if (e.key === "Enter") { e.preventDefault(); keyNext.current(); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   return (
     <main className="quiz">
       <nav className="qlist" aria-label="Questions">
@@ -162,7 +169,7 @@ export function Quiz({ initial, onDone }: { initial: Profile | null; onDone: (p:
 
           {(q.kind === "single" || q.kind === "multi") && (
             <div className={`options${q.options.length > 4 ? " two" : ""}`} role="group" aria-label={q.title}>
-              {q.options.map((o) => {
+              {q.options.map((o, n) => {
                 const on = q.kind === "multi" ? d[q.id].includes(o) : d[q.id] === o;
                 return (
                   <button key={o} type="button" className={`option ${q.kind}`} aria-pressed={on} onClick={() => {
@@ -180,8 +187,8 @@ export function Quiz({ initial, onDone }: { initial: Profile | null; onDone: (p:
                     setD({ ...d, [q.id]: on ? cur.filter((x) => x !== o) : o === q.none ? [o] : [...cur, o] });
                   }}>
                     <span className="box" aria-hidden="true" />
-                    {ICONS[o] && <span className="icon" aria-hidden="true">{ICONS[o]}</span>}
-                    {o}
+                    <span className="o-label">{o}</span>
+                    {n < 9 && <kbd aria-hidden="true">{n + 1}</kbd>}
                   </button>
                 );
               })}

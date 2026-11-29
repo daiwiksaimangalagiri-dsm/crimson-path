@@ -23,3 +23,7 @@
 ## 5. Better quiz (requested 2026-11-28)
 
 - [x] 5.1 Replace the math question and expand the quiz to 16 questions (prior credit, finished GenEds, language, keep to a minimum, honors, specific goals, dream job), and use every answer in the rules and the Claude prompt. Verify tests, `npm run e2e` and quiz screenshots at 375px and 1280px
+
+## 6. App shell redesign (requested 2026-11-28)
+
+- [x] 6.1 Rebuild the layout as an app shell (collapsible sidebar with switcher, views and assistant; breadcrumbs; ⌘K; class details panel; Progress view), restyle with Inter and line icons, fit the course map to the view, and animate view changes. Verify tests, `npm run e2e`, and screenshots at 375px and 1280px, light and dark, sidebar collapsed and drawer open

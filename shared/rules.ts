@@ -250,6 +250,18 @@ const sortTerms = (plan: Plan): Plan => ({ ...plan, semesters: [...plan.semester
 const without = (plan: Plan, code: string): Plan => sortTerms({ ...plan, semesters: plan.semesters.map((t) => ({ ...t, items: t.items.filter((i) => i.code !== code) })) });
 const termOf = (plan: Plan, code: string) => plan.semesters.find((t) => t.items.some((i) => i.code === code));
 
+// Moves a planned class to another semester (creating it if needed), with that semester's deadline.
+export function moveClass(plan: Plan, code: string, term: string): Plan | null {
+  const item = plan.semesters.flatMap((t) => t.items).find((i) => i.code === code);
+  if (!item) return null;
+  const base = without(plan, code);
+  const moved = { ...item, deadline: deadlineOf(term) };
+  const semesters = base.semesters.some((t) => t.term === term)
+    ? base.semesters.map((t) => (t.term === term ? { ...t, items: [...t.items, moved] } : t))
+    : [...base.semesters, { term, items: [moved] }];
+  return sortTerms({ ...plan, semesters });
+}
+
 export const HELP = "I can change your plan with requests like \"add a photography class\", \"move STAT-S 300 to Fall 2027\", \"drop CSCI-C 200\", \"make spring lighter\", \"swap in an easier class\", or answer \"why these classes?\", \"how many credits?\", \"which GenEd areas are left?\" and \"can I graduate early?\"";
 
 export async function replyToChat(r: ChatRequest, rank: Ranker, now: Date, cat: Catalog = defaultCatalog): Promise<ChatResponse> {
@@ -268,13 +280,8 @@ export async function replyToChat(r: ChatRequest, rank: Ranker, now: Date, cat: 
   const code = codes[0];
   if (code && /\b(move|push|shift|switch|put)\b/i.test(m)) {
     if (!term) return say(`Which semester should ${code} move to? Try "move ${code} to Fall 2027".`);
-    const item = all.find((i) => i.code === code);
-    if (!item) return say(HELP);
-    const base = without(plan, code);
-    const has = base.semesters.some((t) => t.term === term);
-    const semesters = has ? base.semesters.map((t) => t.term === term ? { ...t, items: [...t.items, { ...item, deadline: deadlineOf(term) }] } : t)
-      : [...base.semesters, { term, items: [{ ...item, deadline: deadlineOf(term) }] }];
-    return say(`Moved ${code} to ${term}.`, sortTerms({ ...plan, semesters }));
+    const moved = moveClass(plan, code, term);
+    return moved ? say(`Moved ${code} to ${term}.`, moved) : say(HELP);
   }
   if (code && /\b(drop|remove|delete|cut|take out|get rid)\b/i.test(m)) return say(`Removed ${code} from your plan.`, without(plan, code));
 

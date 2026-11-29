@@ -1,11 +1,15 @@
-import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import termRows from "../shared/data/terms.json" with { type: "json" };
 import { catalog, firstNum, GENED_AREAS, genedOf, norm } from "../shared/catalog.ts";
 import { upcomingTerms } from "../shared/programs.ts";
-import { creditsEarned } from "../shared/rules.ts";
+import { creditsEarned, moveClass, planTerms } from "../shared/rules.ts";
 import type { ChatMessage, Mode, Plan, Profile, SavedRoadmap } from "../shared/schemas.ts";
-import { createChatReply, createRoadmap, deleteSavedRoadmap, listSavedRoadmaps, updateSavedRoadmap } from "./api.ts";
-import { CourseMap } from "./CourseMap.tsx";
+import { createRoadmap, deleteSavedRoadmap, listSavedRoadmaps, updateSavedRoadmap } from "./api.ts";
+import { Assistant } from "./Assistant.tsx";
+import { CommandMenu, type Command } from "./CommandMenu.tsx";
+import { CourseMapView, trail, useCourseMap, type CourseMapState } from "./CourseMap.tsx";
+import { Icon, type IconName } from "./icons.tsx";
 import { getRanker } from "./semantic.ts";
 
 const SAMPLE_NOTES = `Career coach meeting, Nov 20
@@ -17,11 +21,38 @@ const SAMPLE_NOTES = `Career coach meeting, Nov 20
 - Look into a statistics class for next fall to help with analyzing survey data.
 - Join a UX club and add a writing class at some point.`;
 const SAMPLE_INTERESTS = "I love sports and numbers. I'd like to work in sports analytics or in marketing for a pro team. I'm also curious about photography and want at least one creative class. I'd rather avoid heavy coding.";
-const QUICK = ["Make it lighter", "Swap in an easier class", "Add a class for my interests", "Why these classes?"];
 const TERM_SHORT = new Map(termRows.map((t) => [t.term, t.short]));
+const DEGREE_CREDITS = 120;
 
 type Built = SavedRoadmap;
+type View = "semesters" | "map" | "progress";
+type Selected = { code: string; from: "plan" | "map" } | null;
+const VIEWS: { id: View; label: string; icon: IconName; key: string }[] = [
+  { id: "semesters", label: "Semesters", icon: "calendar", key: "1" },
+  { id: "map", label: "Course map", icon: "map", key: "2" },
+  { id: "progress", label: "Progress", icon: "gauge", key: "3" },
+];
+
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+const course = (code: string) => catalog.byCode.get(norm(code))?.[0];
+const creditsIn = (items: { credits: string }[]) => items.reduce((a, i) => a + firstNum(i.credits), 0);
+const targetOf = (p: Profile) => Number(p.credits.match(/\d+/g)?.at(-1) ?? 15);
+
+// Animates a state change with the View Transitions API where the browser has it.
+export function transition(change: () => void): void {
+  const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  if (typeof document.startViewTransition !== "function" || reduce) return change();
+  document.startViewTransition(() => flushSync(change));
+}
+
+// The sidebar's open state is a per-browser convenience; private windows may block storage.
+const SIDEBAR = "crimsonpath_sidebar";
+function readSidebar(): boolean {
+  try { return localStorage.getItem(SIDEBAR) !== "closed"; } catch { return true; }
+}
+function writeSidebar(open: boolean): void {
+  try { localStorage.setItem(SIDEBAR, open ? "open" : "closed"); } catch { /* storage blocked: the sidebar still toggles for this visit */ }
+}
 
 export function nextDeadline(plan: Plan, now: Date): { days: number; label: string } | null {
   let best: { d: Date; label: string } | null = null;
@@ -34,12 +65,10 @@ export function nextDeadline(plan: Plan, now: Date): { days: number; label: stri
   return best && { days: Math.ceil((best.d.getTime() - now.getTime()) / 86400000), label: best.label };
 }
 
-const DEGREE_CREDITS = 120;
-
-// Credits already earned (from the catalog) and planned, plus regular semesters left until graduation.
+// Credits already earned (IU classes plus credit brought in) and planned, plus regular semesters left until graduation.
 export function progressOf(plan: Plan, profile: Profile, now: Date) {
   const taken = creditsEarned(profile);
-  const planned = plan.semesters.flatMap((t) => t.items).reduce((a, i) => a + firstNum(i.credits), 0);
+  const planned = creditsIn(plan.semesters.flatMap((t) => t.items));
   const terms = upcomingTerms(now, 20);
   const end = terms.indexOf(profile.gradTerm);
   const left = end < 0 ? null : terms.slice(0, end + 1).filter((t) => !t.startsWith("Summer")).length;
@@ -48,7 +77,7 @@ export function progressOf(plan: Plan, profile: Profile, now: Date) {
 
 // Classes per GenEd area, from classes already taken and classes in this plan.
 export function genedCoverage(plan: Plan, profile: Profile) {
-  const taken = profile.taken.flatMap((c) => genedOf(catalog.byCode.get(norm(c))?.[0] ?? { attributes: "" }));
+  const taken = profile.taken.flatMap((c) => genedOf(course(c) ?? { attributes: "" }));
   const planned = plan.semesters.flatMap((t) => t.items.flatMap((i) => i.gened));
   return GENED_AREAS.map((area) => ({
     area, done: profile.genedDone.includes(area), skipped: area === "World Languages" && profile.language === "No language classes",
@@ -56,341 +85,557 @@ export function genedCoverage(plan: Plan, profile: Profile) {
   }));
 }
 
+// The semester whose classes changed between two plans, so the view can jump to it.
+function changedTerm(before: Plan, after: Plan): string | undefined {
+  const sig = (t?: { items: { code: string }[] }) => t?.items.map((i) => i.code).join() ?? "";
+  return after.semesters.find((t) => sig(t) !== sig(before.semesters.find((x) => x.term === t.term)))?.term;
+}
+
 export function Planner({ profile, onRetake, onEditTaken }: { profile: Profile; onRetake: () => void; onEditTaken: () => void }) {
   const [saved, setSaved] = useState<Built[]>(listSavedRoadmaps);
   const [built, setBuilt] = useState<Built | null>(() => saved[0] ?? null);
-  const [mode, setMode] = useState<Mode>(built?.mode ?? "notes");
-  const [texts, setTexts] = useState<Record<Mode, string>>({ notes: "", interests: "", ...(built && { [built.mode]: built.text }) });
-  const [building, setBuilding] = useState(false);
-  const [error, setError] = useState("");
-  const box = useRef<HTMLTextAreaElement>(null);
-  const text = texts[mode];
-  useEffect(() => { void getRanker(); }, []); // start loading the course matcher while the student types
+  const [view, setView] = useState<View>("semesters");
+  const [term, setTerm] = useState(built?.plan.semesters[0]?.term ?? "");
+  const [selected, setSelected] = useState<Selected>(null);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(readSidebar);
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [modal, setModal] = useState<"composer" | "profile" | "commands" | null>(null);
+  const chatInput = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => { void getRanker(); }, []); // start loading the course matcher right away
 
-  const build = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!text.trim()) return box.current?.focus();
-    setBuilding(true);
-    setError("");
-    try {
-      const r = await createRoadmap({ mode, text, profile });
-      const now = new Date().toISOString();
-      keep({ ...r, mode, text, id: crypto.randomUUID(), name: `${profile.major} roadmap, ${day(now)}`, savedAt: now, chat: [] });
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setBuilding(false);
-    }
-  };
-
-  // Every change to the open roadmap is saved in this browser right away.
+  // Every change to the open roadmap saves in this browser at once.
   const keep = (r: Built) => {
     const next = { ...r, savedAt: new Date().toISOString() };
     setBuilt(next);
     setSaved(updateSavedRoadmap(next));
   };
-  const open = (r: Built) => {
+  const open = (r: Built, v: View = "semesters") => transition(() => {
     setBuilt(r);
-    setMode(r.mode);
-    setTexts((t) => ({ ...t, [r.mode]: r.text }));
-    setError("");
-  };
+    setView(v);
+    setTerm(r.plan.semesters[0]?.term ?? "");
+    setSelected(null);
+    setIsDrawerOpen(false);
+  });
   const remove = (id: string) => {
     const list = deleteSavedRoadmap(id);
     setSaved(list);
-    if (built?.id === id) setBuilt(list[0] ?? null);
+    if (built?.id === id) {
+      const next = list[0];
+      if (next) open(next);
+      else transition(() => { setBuilt(null); setSelected(null); });
+    }
+  };
+  const go = (v: View) => transition(() => { setView(v); setSelected(null); setIsDrawerOpen(false); });
+  const toggleSidebar = () => setIsSidebarOpen((o) => { writeSidebar(!o); return !o; });
+  const focusChat = () => { setIsSidebarOpen(true); setIsDrawerOpen(true); writeSidebar(true); setTimeout(() => chatInput.current?.focus(), 220); };
+
+  const cm = useCourseMap(built, profile, keep, (r) => { keep(r); open(r); });
+
+  const onReply = (chat: ChatMessage[], plan: Plan | null) => {
+    if (!built) return;
+    keep({ ...built, chat, plan: plan ?? built.plan });
+    const t = plan && changedTerm(built.plan, plan);
+    if (t) transition(() => setTerm(t));
   };
 
-  const chips = [profile.year, profile.major + (profile.minor ? ` + ${profile.minor} minor` : ""), `Graduating ${profile.gradTerm}`, ...profile.interests, profile.goal, profile.credits, ...(profile.avoid.length ? [`Keeping to a minimum: ${profile.avoid.join(", ").toLowerCase()}`] : []),
-    ...(profile.language !== "No language classes" ? [`Language: ${profile.language}`] : []), ...(profile.honors === "Yes" ? ["Hutton Honors"] : []),
-    ...(profile.priorCredits !== "None" ? [`${profile.priorCredits} credits brought in`] : [])];
-  const ideas = [...profile.interests.filter((x) => x !== "Not sure yet"), `More ${profile.major}`];
-  const nTaken = profile.taken.length + profile.takenOther.length;
-
-  return (
-    <main className={`planner${built ? " has-plan" : ""}`}>
-      <aside className="side">
-        <section className="you" aria-label="Your profile">
-          <div className="row"><h2>You</h2><button type="button" className="link" onClick={onRetake}>Retake quiz</button></div>
-          <ul className="tags">{chips.map((c) => <li key={c}>{c}</li>)}</ul>
-          <div className="row"><span>Classes taken: {nTaken || "none yet"}</span><button type="button" className="link" onClick={onEditTaken}>Edit</button></div>
-        </section>
-
-        <div className="tabs" role="tablist" aria-label="Build from">
-          {(["notes", "interests"] as const).map((m) => (
-            <button key={m} type="button" role="tab" id={`tab-${m}`} aria-controls="build-panel" aria-selected={mode === m} onClick={() => setMode(m)}>
-              {m === "notes" ? "Counselor notes" : "My interests"}
-            </button>
-          ))}
-        </div>
-        <form id="build-panel" role="tabpanel" aria-labelledby={`tab-${mode}`} onSubmit={build}>
-          <p className="hint">{mode === "notes"
-            ? "Paste notes from a counselor or career coach meeting, including any classes they named."
-            : "No counselor notes? Describe what you're into: subjects, hobbies, dream jobs. CrimsonPath will find classes for it."}</p>
-          <textarea ref={box} aria-label={mode === "notes" ? "Counselor notes" : "Your interests"} rows={10} value={text}
-            placeholder={mode === "notes" ? "e.g. Coach said take INFO-I 101 next spring, add a stats class, and join a UX club" : "e.g. I love sports and numbers, and I'm curious about photography"}
-            onChange={(e) => setTexts({ ...texts, [mode]: e.target.value })} />
-          {mode === "interests" && (
-            <div className="ideas">{ideas.map((x) => (
-              <button key={x} type="button" className="idea" onClick={() => setTexts({ ...texts, interests: text.trim() ? `${text.trim()}, ${x}` : `I'm interested in ${x}` })}>+ {x}</button>
-            ))}</div>
-          )}
-          <div className="actions">
-            <button type="submit" className="primary" disabled={building}>{building ? "Building…" : "Build my roadmap"}</button>
-            <button type="button" className="ghost" onClick={() => setTexts({ ...texts, [mode]: mode === "notes" ? SAMPLE_NOTES : SAMPLE_INTERESTS })}>
-              {mode === "notes" ? "Try sample notes" : "Try a sample"}
-            </button>
-          </div>
-        </form>
-
-        {saved.length > 0 && (
-          <section className="saved" aria-label="Saved roadmaps">
-            <h2>Saved roadmaps</h2>
-            <ul>{saved.map((r) => (
-              <li key={r.id} aria-current={r.id === built?.id ? "true" : undefined}>
-                <button type="button" className="open" onClick={() => open(r)}>{r.name || "Untitled roadmap"}<small>Saved {day(r.savedAt)}</small></button>
-                <button type="button" className="link" aria-label={`Delete ${r.name || "Untitled roadmap"}`} onClick={() => remove(r.id)}>Delete</button>
-              </li>
-            ))}</ul>
-            <p className="muted small">Saved in this browser. Building again adds a new roadmap and keeps these.</p>
-          </section>
-        )}
-
-        <dl className="sources">
-          <dt>Classes</dt><dd className="on">{catalog.courses.length.toLocaleString()} undergrad courses, with credits and GenEd areas</dd>
-          <dt>Clubs</dt><dd>not loaded</dd>
-          <dt>Events and workshops</dt><dd>not loaded</dd>
-          <dt>Internships</dt><dd>not loaded</dd>
-          <dt>Planner</dt><dd>Runs in your browser. Free, no account.</dd>
-        </dl>
-      </aside>
-
-      <section className="result" aria-live="polite" aria-busy={building}>
-        {building && <p className="status"><span className="spin" aria-hidden="true" />{mode === "notes" ? "Reading your notes and checking every class against the catalog…" : "Matching your interests to the catalog…"} The first build loads the course matcher, which can take a few seconds.</p>}
-        {!building && error && <p className="error-box" role="alert">{error}</p>}
-        {!building && !error && !built && (
-          <div className="empty">
-            <PathGlyph />
-            <p>Your roadmap will appear here, one semester at a time.</p>
-          </div>
-        )}
-        {!building && built && <Roadmap key={built.id} built={built} profile={profile} onChange={keep} onCreate={keep} />}
-      </section>
-    </main>
-  );
-}
-
-function PathGlyph() {
-  return (
-    <svg width="160" height="40" viewBox="0 0 160 40" aria-hidden="true">
-      <path d="M10 20 H150" stroke="currentColor" strokeWidth="3" strokeDasharray="2 8" strokeLinecap="round" />
-      {[10, 56, 104, 150].map((x) => <circle key={x} cx={x} cy="20" r="7" fill="var(--paper)" stroke="currentColor" strokeWidth="3" />)}
-    </svg>
-  );
-}
-
-function Roadmap({ built, profile, onChange, onCreate }: { built: Built; profile: Profile; onChange: (r: Built) => void; onCreate: (r: Built) => void }) {
-  const { plan, mode } = built;
-  const [view, setView] = useState<"semesters" | "map">("semesters");
-  const onPlan = (p: Plan) => onChange({ ...built, plan: p });
-  const drop = (term: string, code: string, name: string) => onPlan({
-    ...plan,
-    semesters: plan.semesters.map((t) => t.term !== term ? t : { ...t, items: t.items.filter((i) => i.code !== code || i.name !== name) }).filter((t) => t.items.length > 0),
-  });
-  const all = plan.semesters.flatMap((t) => t.items);
-  const nC = all.filter((i) => i.origin === "counselor").length;
-  const nd = nextDeadline(plan, new Date());
-  const target = Number(profile.credits.match(/\d+/g)?.at(-1) ?? 15);
-  const prog = progressOf(plan, profile, new Date());
-  const pct = (n: number) => `${Math.min((n / DEGREE_CREDITS) * 100, 100)}%`;
-
-  // One semester open at a time. A chat change jumps to the semester it touched.
-  const [open, setOpen] = useState(plan.semesters[0]?.term ?? "");
-  const prev = useRef(plan);
+  // Keyboard: ⌘K commands, [ sidebar, 1–3 views, Escape closes the top layer.
   useEffect(() => {
-    const sig = (t?: { items: { code: string }[] }) => t?.items.map((i) => i.code).join() ?? "";
-    const changed = plan.semesters.find((t) => sig(t) !== sig(prev.current.semesters.find((x) => x.term === t.term)));
-    prev.current = plan;
-    if (changed) setOpen(changed.term);
-  }, [plan]);
-  const current = plan.semesters.find((t) => t.term === open) ?? plan.semesters[0];
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setModal((m) => (m === "commands" ? null : "commands")); return; }
+      if (e.key === "Escape") { if (modal) setModal(null); else if (selected) setSelected(null); else setIsDrawerOpen(false); return; }
+      const t = e.target;
+      if (modal || e.metaKey || e.ctrlKey || e.altKey || (t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))) return;
+      if (e.key === "[") toggleSidebar();
+      const v = VIEWS.find((x) => x.key === e.key);
+      if (v && built) go(v.id);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  const commands: Command[] = [
+    ...(built ? VIEWS.map((v) => ({ id: v.id, label: `Go to ${v.label.toLowerCase()}`, group: "Views", icon: v.icon, hint: v.key, run: () => go(v.id) })) : []),
+    { id: "new", label: "New roadmap", group: "Actions", icon: "plus", keywords: "build create", run: () => setModal("composer") },
+    { id: "chat", label: "Ask the assistant", group: "Actions", icon: "sparkle", keywords: "chat change", run: focusChat },
+    { id: "sidebar", label: isSidebarOpen ? "Collapse sidebar" : "Expand sidebar", group: "Actions", icon: "sidebar", hint: "[", run: toggleSidebar },
+    { id: "profile", label: "Your profile", group: "Actions", icon: "user", keywords: "quiz answers", run: () => setModal("profile") },
+    { id: "retake", label: "Retake the quiz", group: "Actions", icon: "undo", keywords: "profile questions", run: onRetake },
+    { id: "taken", label: "Edit classes taken", group: "Actions", icon: "list", run: onEditTaken },
+    ...saved.map((r) => ({ id: `open-${r.id}`, label: r.name || "Untitled roadmap", group: "Roadmaps", icon: "route" as const, run: () => open(r) })),
+  ];
+
+  const selectedItem = selected && built?.plan.semesters.flatMap((t) => t.items.map((i) => ({ ...i, term: t.term }))).find((i) => i.code === selected.code);
+  const select = (code: string, from: "plan" | "map") => setSelected({ code, from });
+
+  return (
+    <div className={`app${isSidebarOpen ? "" : " collapsed"}${isDrawerOpen ? " drawer" : ""}${selected ? " inspecting" : ""}`}>
+      <Sidebar built={built} saved={saved} view={view} profile={profile} isOpen={isSidebarOpen}
+        onToggle={toggleSidebar} onView={go} onOpen={open} onDelete={remove} onNew={() => setModal("composer")} onProfile={() => setModal("profile")}
+        onChat={focusChat}>
+        <Assistant built={built} profile={profile} onReply={onReply} inputRef={chatInput} />
+      </Sidebar>
+      <div className="scrim" onClick={() => setIsDrawerOpen(false)} aria-hidden="true" />
+
+      <main className="main">
+        <TopBar built={built} view={view} term={term} cm={cm} profile={profile}
+          onMenu={() => setIsDrawerOpen(true)} onView={go} onCommands={() => setModal("commands")} />
+        <div className="content">
+          {!built
+            ? <div className="empty-wrap"><Composer profile={profile} onBuilt={(r) => { keep(r); open(r); }} title="Build your first roadmap" /></div>
+            : (
+              <>
+                <PageHeader built={built} onChange={keep} />
+                {view === "semesters" && <SemestersView built={built} profile={profile} term={term} selected={selected?.code ?? null}
+                  onTerm={(t) => transition(() => setTerm(t))} onSelect={(c) => select(c, "plan")} onProgress={() => go("progress")} />}
+                {view === "map" && <CourseMapView cm={cm} profile={profile} selected={selected?.from === "map" ? selected.code : null} onSelect={(c) => select(c, "map")} />}
+                {view === "progress" && <ProgressView built={built} profile={profile} />}
+              </>
+            )}
+        </div>
+      </main>
+
+      <Inspector built={built} profile={profile} selected={selected} item={selectedItem ?? null} cm={cm} onClose={() => setSelected(null)}
+        onPlan={(plan, t) => { if (!built) return; keep({ ...built, plan }); if (t) setTerm(t); }} />
+
+      {modal === "composer" && (
+        <Modal label="New roadmap" onClose={() => setModal(null)}>
+          <Composer profile={profile} onBuilt={(r) => { setModal(null); keep(r); open(r); }} title="New roadmap" onCancel={() => setModal(null)} />
+        </Modal>
+      )}
+      {modal === "profile" && (
+        <Modal label="Your profile" onClose={() => setModal(null)}>
+          <ProfilePanel profile={profile} onRetake={onRetake} onEditTaken={onEditTaken} />
+        </Modal>
+      )}
+      {modal === "commands" && <CommandMenu commands={commands} onClose={() => setModal(null)} />}
+    </div>
+  );
+}
+
+// ---- Sidebar ----
+
+function Sidebar({ built, saved, view, profile, isOpen, onToggle, onView, onOpen, onDelete, onNew, onProfile, onChat, children }: {
+  built: Built | null; saved: Built[]; view: View; profile: Profile; isOpen: boolean; onToggle: () => void; onView: (v: View) => void;
+  onOpen: (r: Built) => void; onDelete: (id: string) => void; onNew: () => void; onProfile: () => void; onChat: () => void; children: ReactNode;
+}) {
+  const [isSwitching, setIsSwitching] = useState(false);
+  return (
+    <aside className="sidebar" aria-label="Sidebar">
+      <div className="sb-top">
+        <span className="logo" aria-hidden="true"><Mark /></span>
+        <span className="sb-brand hide-rail">CrimsonPath</span>
+        <button type="button" className="icon-btn sb-toggle" onClick={onToggle} aria-label={isOpen ? "Collapse sidebar" : "Expand sidebar"} title="Toggle sidebar  [">
+          <Icon name="sidebar" />
+        </button>
+      </div>
+
+      {built && (
+        <div className="switcher hide-rail">
+          <button type="button" className="switch-btn" aria-label="Switch roadmap" aria-expanded={isSwitching} onClick={() => setIsSwitching((s) => !s)}>
+            <Icon name="route" /><span className="ellipsis">{built.name || "Untitled roadmap"}</span><Icon name="chevronDown" size={14} />
+          </button>
+          {isSwitching && (
+            <>
+              <div className="menu-scrim" onClick={() => setIsSwitching(false)} aria-hidden="true" />
+              <div className="menu" role="menu" aria-label="Saved roadmaps">
+                <p className="menu-label">Saved in this browser</p>
+                {saved.map((r) => (
+                  <div key={r.id} className={`menu-row${r.id === built.id ? " on" : ""}`}>
+                    <button type="button" role="menuitem" className="menu-item" onClick={() => { setIsSwitching(false); onOpen(r); }}>
+                      <span className="ellipsis">{r.name || "Untitled roadmap"}</span><small>{day(r.savedAt)}</small>
+                    </button>
+                    <button type="button" className="icon-btn" aria-label={`Delete ${r.name || "Untitled roadmap"}`} onClick={() => onDelete(r.id)}><Icon name="trash" size={14} /></button>
+                  </div>
+                ))}
+                <button type="button" role="menuitem" className="menu-item new" onClick={() => { setIsSwitching(false); onNew(); }}><Icon name="plus" />New roadmap</button>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
+      <nav className="sb-nav" aria-label="Views">
+        {VIEWS.map((v) => (
+          <button key={v.id} type="button" className="nav-item" aria-current={built && view === v.id ? "page" : undefined} disabled={!built}
+            onClick={() => onView(v.id)} title={`${v.label}  ${v.key}`}>
+            <Icon name={v.icon} /><span className="hide-rail">{v.label}</span><kbd className="hide-rail">{v.key}</kbd>
+          </button>
+        ))}
+        <button type="button" className="nav-item" onClick={onNew} title="New roadmap"><Icon name="plus" /><span className="hide-rail">New roadmap</span></button>
+        <button type="button" className="nav-item rail-only" onClick={onChat} title="Assistant" aria-label="Open the assistant"><Icon name="sparkle" /></button>
+      </nav>
+
+      <div className="sb-chat hide-rail">{children}</div>
+
+      <div className="sb-foot">
+        <button type="button" className="nav-item" onClick={onProfile} title="Your profile" aria-label="Your profile">
+          <Icon name="user" /><span className="hide-rail ellipsis">{profile.year}, {profile.major}</span>
+        </button>
+      </div>
+    </aside>
+  );
+}
+
+function Mark() {
+  return <svg width="13" height="16" viewBox="0 0 22 26" aria-hidden="true"><path d="M4 2h14M4 24h14M7 2v22M15 2v22M7 8h-3v10h3M15 8h3v10h-3" stroke="currentColor" strokeWidth="2.6" fill="none" strokeLinecap="round" /></svg>;
+}
+
+// ---- Top bar with breadcrumbs ----
+
+function TopBar({ built, view, term, cm, profile, onMenu, onView, onCommands }: {
+  built: Built | null; view: View; term: string; cm: CourseMapState; profile: Profile; onMenu: () => void; onView: (v: View) => void; onCommands: () => void;
+}) {
+  const crumbs: { label: string; run?: () => void }[] = !built
+    ? [{ label: "New roadmap" }]
+    : [
+      { label: built.name || "Untitled roadmap", run: () => onView("semesters") },
+      { label: VIEWS.find((v) => v.id === view)?.label ?? "", run: view === "map" ? () => cm.setFocus(null) : undefined },
+      ...(view === "semesters" && term ? [{ label: term }] : []),
+      ...(view === "map" && cm.focus ? [...trail(cm.map, cm.focus).map((c) => ({ label: c, run: () => cm.setFocus(c) })), { label: cm.focus }] : []),
+    ];
+  const prog = built && progressOf(built.plan, profile, new Date());
+  const pct = prog ? Math.min((prog.taken + prog.planned) / DEGREE_CREDITS, 1) : 0;
+  return (
+    <header className="topbar">
+      <button type="button" className="icon-btn only-narrow" onClick={onMenu} aria-label="Open menu"><Icon name="menu" /></button>
+      <nav className="crumbs" aria-label="Breadcrumb">
+        <ol>
+          {crumbs.map((c, i) => (
+            <li key={`${i}-${c.label}`}>
+              {i > 0 && <Icon name="chevronRight" size={13} className="sep" />}
+              {c.run && i < crumbs.length - 1
+                ? <button type="button" onClick={c.run}>{c.label}</button>
+                : <span aria-current={i === crumbs.length - 1 ? "page" : undefined}>{c.label}</span>}
+            </li>
+          ))}
+        </ol>
+      </nav>
+      <div className="tb-right">
+        {prog && (
+          <span className="tb-credits" title={`${prog.taken} credits so far and ${prog.planned} planned, of ${DEGREE_CREDITS}`}>
+            <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true">
+              <circle cx="10" cy="10" r="8" className="ring-bg" />
+              <circle cx="10" cy="10" r="8" className="ring" strokeDasharray={`${pct * 50.3} 50.3`} transform="rotate(-90 10 10)" />
+            </svg>
+            {Math.round(prog.taken + prog.planned)}<span className="muted">/{DEGREE_CREDITS}</span>
+          </span>
+        )}
+        <button type="button" className="tb-search" onClick={onCommands} aria-label="Open command menu">
+          <Icon name="search" /><span className="hide-narrow">Search or jump to</span><kbd>⌘K</kbd>
+        </button>
+      </div>
+    </header>
+  );
+}
+
+function PageHeader({ built, onChange }: { built: Built; onChange: (r: Built) => void }) {
+  return (
+    <div className="page-head">
+      <input className="page-title" aria-label="Roadmap name" value={built.name} maxLength={80} placeholder="Name this roadmap"
+        onChange={(e) => onChange({ ...built, name: e.target.value })} />
+      {built.plan.profile_summary && <p className="page-sub">{built.plan.profile_summary}</p>}
+    </div>
+  );
+}
+
+// ---- Semesters ----
+
+function SemestersView({ built, profile, term, selected, onTerm, onSelect, onProgress }: {
+  built: Built; profile: Profile; term: string; selected: string | null; onTerm: (t: string) => void; onSelect: (code: string) => void; onProgress: () => void;
+}) {
+  const { plan, mode } = built;
+  const target = targetOf(profile);
+  const current = plan.semesters.find((t) => t.term === term) ?? plan.semesters[0];
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
+  if (!current) return <p className="empty-note">No matching classes were found in the catalog. Ask your advisor which courses fit these goals.</p>;
+
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
-    const i = plan.semesters.findIndex((t) => t.term === current?.term);
+    const i = plan.semesters.indexOf(current);
     const next = e.key === "ArrowRight" ? i + 1 : e.key === "ArrowLeft" ? i - 1 : e.key === "Home" ? 0 : e.key === "End" ? plan.semesters.length - 1 : null;
     const t = next === null ? undefined : plan.semesters[Math.max(0, Math.min(next, plan.semesters.length - 1))];
     if (!t) return;
     e.preventDefault();
-    setOpen(t.term);
+    onTerm(t.term);
     tabs.current[plan.semesters.indexOf(t)]?.focus();
   };
-  const creditsIn = (t: { items: { credits: string }[] }) => t.items.reduce((a, i) => a + firstNum(i.credits), 0);
 
   return (
-    <article className="roadmap">
-      <header className="overview">
-        <div className="title">
-          <input aria-label="Roadmap name" value={built.name} maxLength={80} placeholder="Name this roadmap" onChange={(e) => onChange({ ...built, name: e.target.value })} />
-          <span className="muted small">Saved {new Date(built.savedAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span>
-        </div>
-        {plan.profile_summary && <p className="summary">{plan.profile_summary}</p>}
-        <div className="grad" aria-label={`${prog.taken} credits taken and ${prog.planned} planned, of ${DEGREE_CREDITS}`}>
-          <div className="grad-bar" aria-hidden="true"><i className="taken" style={{ width: pct(prog.taken) }} /><i className="planned" style={{ width: pct(prog.planned) }} /></div>
-          <p>
-            <span><i className="key taken" aria-hidden="true" />{prog.taken} credits so far</span>
-            <span><i className="key planned" aria-hidden="true" />{prog.planned} in this plan</span>
-            <span className="muted">of {DEGREE_CREDITS} to graduate{prog.left !== null && `, ${prog.left} ${prog.left === 1 ? "semester" : "semesters"} until ${profile.gradTerm}`}</span>
-          </p>
-        </div>
-        <dl className="figures">
-          <div><dt>Classes</dt><dd>{all.length}</dd></div>
-          {mode === "notes" && <div className="c"><dt>Counselor's picks</dt><dd>{nC}</dd></div>}
-          <div className="s"><dt>Suggested for you</dt><dd>{all.length - nC}</dd></div>
-          <div><dt>{nd ? `Days until ${nd.label}` : "Next deadline"}</dt><dd>{nd ? nd.days : "–"}</dd></div>
-        </dl>
-      </header>
+    <div className="semesters">
+      <div className="term-strip" role="tablist" aria-label="Semesters" onKeyDown={onKey}>
+        {plan.semesters.map((t, i) => {
+          const cr = creditsIn(t.items);
+          const on = t === current;
+          const style: CSSProperties & Record<"--load", number> = { "--load": Math.min(cr / target, 1) };
+          return (
+            <button key={t.term} ref={(el) => { tabs.current[i] = el; }} type="button" role="tab" id={`term-${i}`} aria-controls={`termpanel-${i}`}
+              aria-selected={on} tabIndex={on ? 0 : -1} className={cr > target ? "over" : ""} style={style} onClick={() => onTerm(t.term)}>
+              <span>{t.term}</span><small>{cr} cr</small><i aria-hidden="true" />
+            </button>
+          );
+        })}
+      </div>
 
-      {plan.semesters.length > 0 && (
-        <div className="views" role="radiogroup" aria-label="View">
-          {([["semesters", "Semesters"], ["map", "Course map"]] as const).map(([v, label]) => (
-            <button key={v} type="button" role="radio" aria-checked={view === v} onClick={() => setView(v)}>{label}</button>
-          ))}
-        </div>
-      )}
-
-      {view === "map" && plan.semesters.length > 0 ? <CourseMap built={built} profile={profile} onChange={onChange} onCreate={onCreate} /> : plan.semesters.length === 0 || !current
-        ? <p className="hint">No matching classes were found in the catalog. Ask your advisor which courses fit these goals.</p>
-        : (
-          <section className="semesters" aria-label="Semesters">
-            <div className="termtabs" role="tablist" aria-label="Semesters" onKeyDown={onKey}>
-              {plan.semesters.map((t, i) => {
-                const cr = creditsIn(t);
-                const style: CSSProperties & Record<"--load", number> = { "--load": Math.min(cr / target, 1) };
-                const on = t.term === current.term;
-                return (
-                  <button key={t.term} ref={(el) => { tabs.current[i] = el; }} type="button" role="tab" id={`term-${i}`} aria-controls={`termpanel-${i}`}
-                    aria-selected={on} tabIndex={on ? 0 : -1} className={cr > target ? "over" : ""} style={style} onClick={() => setOpen(t.term)}>
-                    <b>{t.term}</b>
-                    <span>{cr} credits</span>
-                    <i aria-hidden="true" />
+      {plan.semesters.map((t, i) => {
+        const cr = creditsIn(t.items);
+        return (
+          <section key={t.term} className="term-panel" role="tabpanel" id={`termpanel-${i}`} aria-labelledby={`term-${i}`} hidden={t !== current}>
+            <header className="group-head">
+              <h2>{t.term}</h2>
+              <span className="muted">{TERM_SHORT.get(t.term) || "Dates: check One.IU"}</span>
+              <span className={`g-load${cr > target ? " over" : ""}`}>{cr > target && <Icon name="alert" size={14} />}{cr} of {target} credits</span>
+            </header>
+            <ul className="rows">
+              {t.items.map((it) => (
+                <li key={it.code + it.name}>
+                  <button type="button" className={`row${selected === it.code ? " sel" : ""}`} onClick={() => onSelect(it.code)}>
+                    <i className={`dot ${it.origin === "counselor" ? "c" : "s"}`} aria-label={it.origin === "counselor" ? "Counselor's pick" : "Suggested for you"} />
+                    <span className="code">{it.code}</span>
+                    <span className="r-title cap">{it.name.toLowerCase()}</span>
+                    <span className="r-tags">{it.gened.map((g) => <em key={g}>{g}</em>)}</span>
+                    <span className="r-cr">{it.credits} cr</span>
                   </button>
-                );
-              })}
-            </div>
-            {plan.semesters.map((t, i) => {
-              const cr = creditsIn(t);
-              return (
-                <div key={t.term} className="termpanel" role="tabpanel" id={`termpanel-${i}`} aria-labelledby={`term-${i}`} hidden={t.term !== current.term}>
-                  <div className="termhead">
-                    <h3>{t.term}</h3>
-                    <p className="when">{TERM_SHORT.get(t.term) || "Dates: check One.IU"}</p>
-                    <p className={`load${cr > target ? " over" : ""}`}>{cr} credits planned{cr > target ? `, over your ${target}-credit target` : ` of about ${target}`}</p>
-                  </div>
-                  <ul className="classes">{t.items.map((it) => (
-                    <li key={it.code + it.name}>
-                      <details className={`class ${it.origin === "counselor" ? "c" : "s"}`}>
-                        <summary>
-                          <i className={`stop ${it.origin === "counselor" ? "c" : "s"}`} aria-label={it.origin === "counselor" ? "Counselor's pick" : "Suggested for you"} />
-                          <span className="code">{it.code}</span><span className="cr">{it.credits} cr</span>
-                          <span className="name">{it.name.toLowerCase()}</span>
-                          {it.gened.length > 0 && <span className="ge">{it.gened.map((g) => <em key={g}>{g}</em>)}</span>}
-                        </summary>
-                        <p><b>Deadline</b> {it.deadline}</p>
-                        <p><b>Why</b> {it.reason}</p>
-                        {it.origin === "suggested" && it.fit && <p><b>Fits you</b> {it.fit}</p>}
-                        {!it.offered && <p className="muted">Confirm the term in iGPS.</p>}
-                        <button type="button" className="link" aria-label={`Remove ${it.code} from this plan`} onClick={() => drop(t.term, it.code, it.name)}>Remove from plan</button>
-                      </details>
-                    </li>
-                  ))}</ul>
-                </div>
-              );
-            })}
-            <p className="legend">
-              {mode === "notes" && <span><i className="stop c" aria-hidden="true" /> Counselor's pick</span>}
-              <span><i className="stop s" aria-hidden="true" /> Suggested for you</span>
-              <span className="muted">Select a class for its deadline and why it's there.</span>
-            </p>
+                </li>
+              ))}
+            </ul>
           </section>
+        );
+      })}
+
+      <footer className="sem-foot">
+        <span className="legend">
+          {mode === "notes" && <span><i className="dot c" />Counselor's pick</span>}
+          <span><i className="dot s" />Suggested for you</span>
+        </span>
+        {plan.ask_advisor.length > 0 && (
+          <button type="button" className="callout" onClick={onProgress}>
+            <Icon name="alert" size={14} />{plan.ask_advisor.length} {plan.ask_advisor.length === 1 ? "thing" : "things"} to ask your advisor<Icon name="arrowRight" size={14} />
+          </button>
         )}
-
-      <section className="gened" aria-label="GenEd areas covered">
-        <h3>GenEd areas</h3>
-        <ul>
-          {genedCoverage(plan, profile).map((g) => (
-            <li key={g.area} className={g.done || g.taken + g.planned ? "has" : ""}>
-              <b>{g.area}</b>
-              <span>{g.done ? "done before IU" : g.taken + g.planned ? `${g.taken ? `${g.taken} taken` : ""}${g.taken && g.planned ? ", " : ""}${g.planned ? `${g.planned} planned` : ""}` : g.skipped ? "skipped: no language classes" : "none yet"}</span>
-            </li>
-          ))}
-        </ul>
-        <p className="muted small">From IU Bloomington's 2026–27 approved GenEd list. Check your exact requirements with your advisor.</p>
-      </section>
-
-      {(plan.suggestions.length > 0 || plan.ask_advisor.length > 0) && (
-        <div className="notes">
-          {plan.suggestions.length > 0 && (
-            <section>
-              <h3>{mode === "interests" ? "What you're interested in" : "What your counselor suggested"}</h3>
-              <ul className="said">{plan.suggestions.map((s) => <li key={s}>{s}</li>)}</ul>
-            </section>
-          )}
-          {plan.ask_advisor.length > 0 && (
-            <section>
-              <h3>Ask your advisor</h3>
-              <ul className="advisor">{plan.ask_advisor.map((a) => <li key={a.need + a.why}><b>{a.need}</b> {a.why}</li>)}</ul>
-            </section>
-          )}
-        </div>
-      )}
-      <Chat built={built} profile={profile} onReply={(chat, p) => onChange({ ...built, chat, plan: p ?? plan })} />
-    </article>
+      </footer>
+    </div>
   );
 }
 
-type Line = ChatMessage & { kind?: "wait" | "bad" };
+// ---- Progress ----
 
-function Chat({ built, profile, onReply }: { built: Built; profile: Profile; onReply: (chat: ChatMessage[], plan: Plan | null) => void }) {
-  const [lines, setLines] = useState<Line[]>(built.chat);
-  const [draft, setDraft] = useState("");
-  const pending = useRef(false);
-  const list = useRef<HTMLOListElement>(null);
-  useEffect(() => { list.current?.scrollTo?.(0, list.current.scrollHeight); }, [lines]);
+function ProgressView({ built, profile }: { built: Built; profile: Profile }) {
+  const { plan, mode } = built;
+  const all = plan.semesters.flatMap((t) => t.items);
+  const nC = all.filter((i) => i.origin === "counselor").length;
+  const prog = progressOf(plan, profile, new Date());
+  const nd = nextDeadline(plan, new Date());
+  const pct = (n: number) => `${Math.min((n / DEGREE_CREDITS) * 100, 100)}%`;
+  return (
+    <div className="progress-view">
+      <section className="card">
+        <h2 className="card-title">Credits</h2>
+        <p className="big"><b>{Math.round(prog.taken + prog.planned)}</b><span className="muted"> of {DEGREE_CREDITS}</span></p>
+        <div className="bar" aria-label={`${prog.taken} credits so far and ${prog.planned} planned, of ${DEGREE_CREDITS}`}>
+          <i className="taken" style={{ width: pct(prog.taken) }} /><i className="planned" style={{ width: pct(prog.planned) }} />
+        </div>
+        <p className="keys">
+          <span><i className="key taken" />{prog.taken} so far</span>
+          <span><i className="key planned" />{prog.planned} planned</span>
+          {prog.left !== null && <span className="muted">{prog.left} {prog.left === 1 ? "semester" : "semesters"} until {profile.gradTerm}</span>}
+        </p>
+        <dl className="stats">
+          <div><dt>Classes</dt><dd>{all.length}</dd></div>
+          {mode === "notes" && <div><dt>Counselor's picks</dt><dd>{nC}</dd></div>}
+          <div><dt>Suggested</dt><dd>{all.length - nC}</dd></div>
+          <div><dt>{nd ? `Days until ${nd.label}` : "Next deadline"}</dt><dd>{nd ? nd.days : "–"}</dd></div>
+        </dl>
+      </section>
 
-  const send = async (message: string) => {
-    const m = message.trim();
-    if (!m || pending.current) return;
-    pending.current = true;
-    const history = lines.filter((l) => !l.kind).slice(-8).map(({ role, text }) => ({ role, text }));
-    setDraft("");
-    setLines((l) => [...l, { role: "user", text: m }, { role: "ai", text: "Thinking…", kind: "wait" }]);
+      <section className="card" aria-label="GenEd areas covered">
+        <h2 className="card-title">GenEd areas</h2>
+        <ul className="list">
+          {genedCoverage(plan, profile).map((g) => {
+            const has = g.done || g.taken + g.planned > 0;
+            const status = g.done ? "done before IU" : g.taken + g.planned ? [g.taken && `${g.taken} taken`, g.planned && `${g.planned} planned`].filter(Boolean).join(", ") : g.skipped ? "skipped, no language classes" : "none yet";
+            return (
+              <li key={g.area} className={has ? "has" : ""}>
+                <Icon name={g.done || g.taken ? "checkCircle" : g.planned ? "halfCircle" : "circle"} />
+                <span>{g.area}</span><span className="muted">{status}</span>
+              </li>
+            );
+          })}
+        </ul>
+        <p className="foot-note">From IU Bloomington's 2026–27 approved GenEd list. Check your exact requirements with your advisor.</p>
+      </section>
+
+      {plan.ask_advisor.length > 0 && (
+        <section className="card">
+          <h2 className="card-title">Ask your advisor</h2>
+          <ul className="list advisor">
+            {plan.ask_advisor.map((a) => <li key={a.need + a.why}><Icon name="alert" /><span><b>{a.need}</b><span className="muted">{a.why}</span></span></li>)}
+          </ul>
+        </section>
+      )}
+
+      {plan.suggestions.length > 0 && (
+        <section className="card">
+          <h2 className="card-title">{mode === "interests" ? "What you're interested in" : "What your counselor suggested"}</h2>
+          <ul className="list plain">{plan.suggestions.map((s) => <li key={s}><Icon name="notes" /><span>{s}</span></li>)}</ul>
+        </section>
+      )}
+      <p className="foot-note">CrimsonPath plans from {catalog.courses.length.toLocaleString()} IU Bloomington courses, in your browser. Confirm when a class is offered in iGPS, and check your plan with your academic advisor.</p>
+    </div>
+  );
+}
+
+// ---- Class details ----
+
+function Inspector({ built, profile, selected, item, cm, onClose, onPlan }: {
+  built: Built | null; profile: Profile; selected: Selected; item: (Plan["semesters"][number]["items"][number] & { term: string }) | null;
+  cm: CourseMapState; onClose: () => void; onPlan: (plan: Plan, term?: string) => void;
+}) {
+  const c = selected && course(selected.code);
+  const node = selected && cm.map.nodes.find((n) => n.code === selected.code);
+  const isOpen = !!(c && built);
+  const terms = built ? [...new Set([...built.plan.semesters.map((t) => t.term), ...planTerms(profile, new Date())])] : [];
+  return (
+    <aside className="inspector" aria-label="Class details" inert={!isOpen}>
+      {c && built && selected && (
+        <div className="ins-body" key={selected.code}>
+          <header className="ins-head">
+            <span className="code">{c.code}</span>
+            <button type="button" className="icon-btn" onClick={onClose} aria-label="Close details"><Icon name="x" /></button>
+          </header>
+          <h2 className="ins-title cap">{c.title.toLowerCase()}</h2>
+          <dl className="props">
+            <div className="prop"><dt>Semester</dt>
+              <dd>
+                {item && selected.from === "plan"
+                  ? (
+                    <select aria-label="Move to semester" value={item.term} onChange={(e) => { const p = moveClass(built.plan, item.code, e.target.value); if (p) onPlan(p, e.target.value); }}>
+                      {terms.map((t) => <option key={t} value={t}>{t}</option>)}
+                    </select>
+                  )
+                  : item ? item.term : <span className="muted">Not in this plan</span>}
+              </dd>
+            </div>
+            <div className="prop"><dt>Credits</dt><dd>{c.credits}</dd></div>
+            <div className="prop"><dt>GenEd</dt><dd>{genedOf(c).length ? <span className="r-tags">{genedOf(c).map((g) => <em key={g}>{g}</em>)}</span> : <span className="muted">None</span>}</dd></div>
+            {item && <div className="prop"><dt>Source</dt><dd>{item.origin === "counselor" ? "Counselor's pick" : "Suggested for you"}</dd></div>}
+            {item && <div className="prop"><dt>Deadline</dt><dd>{item.deadline}</dd></div>}
+            <div className="prop"><dt>Offered</dt><dd>{c.offered || <span className="muted">Confirm the term in iGPS</span>}</dd></div>
+          </dl>
+          {(item?.reason || node?.why) && <section className="ins-sec"><h3>Why</h3><p>{selected.from === "map" && node ? node.why : item?.reason}</p></section>}
+          {item?.origin === "suggested" && item.fit && <section className="ins-sec"><h3>Fits you</h3><p>{item.fit}</p></section>}
+          {c.description && <section className="ins-sec"><h3>About</h3><p className="muted">{c.description.slice(0, 420)}{c.description.length > 420 ? "…" : ""}</p></section>}
+          <div className="ins-actions">
+            {selected.from === "map" && node && (
+              <>
+                <button type="button" className={`btn${node.picked ? "" : " primary"}`} onClick={() => void cm.toggle(node.code)}>
+                  <Icon name={node.picked ? "undo" : "check"} />{node.picked ? "Unpick" : "Pick this class"}
+                </button>
+                {!node.picked && <button type="button" className="btn" onClick={() => { void cm.dismiss(node.code); onClose(); }}><Icon name="x" />Not for me</button>}
+              </>
+            )}
+            {selected.from === "plan" && item && (
+              <button type="button" className="btn danger" aria-label={`Remove ${item.code} from this plan`} onClick={() => {
+                onPlan({ ...built.plan, semesters: built.plan.semesters.map((t) => (t.term !== item.term ? t : { ...t, items: t.items.filter((i) => i.code !== item.code) })).filter((t) => t.items.length > 0) });
+                onClose();
+              }}><Icon name="trash" />Remove from plan</button>
+            )}
+          </div>
+        </div>
+      )}
+    </aside>
+  );
+}
+
+// ---- Build a roadmap ----
+
+function Composer({ profile, onBuilt, title, onCancel }: { profile: Profile; onBuilt: (r: Built) => void; title: string; onCancel?: () => void }) {
+  const [mode, setMode] = useState<Mode>("notes");
+  const [texts, setTexts] = useState<Record<Mode, string>>({ notes: "", interests: "" });
+  const [isBuilding, setIsBuilding] = useState(false);
+  const [error, setError] = useState("");
+  const box = useRef<HTMLTextAreaElement>(null);
+  const text = texts[mode];
+  const ideas = [...profile.interests.filter((x) => x !== "Not sure yet"), `More ${profile.major}`];
+
+  const build = async (e?: FormEvent) => {
+    e?.preventDefault();
+    if (!text.trim()) return box.current?.focus();
+    setIsBuilding(true);
+    setError("");
     try {
-      const r = await createChatReply({ message: m, profile, mode: built.mode, text: built.text, detected: built.detected, plan: built.plan, history });
-      const said: ChatMessage[] = [{ role: "user", text: m }, { role: "ai", text: r.reply }];
-      setLines((l) => [...l.slice(0, -2), ...said]);
-      onReply([...built.chat, ...said].slice(-40), r.plan);
+      const r = await createRoadmap({ mode, text, profile });
+      const now = new Date().toISOString();
+      onBuilt({ ...r, mode, text, id: crypto.randomUUID(), name: `${profile.major} roadmap, ${day(now)}`, savedAt: now, chat: [] });
     } catch (err) {
-      // Drop the failed question from history; show the error in its place.
-      setLines((l) => [...l.slice(0, -2), { role: "ai", text: err instanceof Error ? err.message : String(err), kind: "bad" }]);
+      setError(err instanceof Error ? err.message : String(err));
     } finally {
-      pending.current = false;
+      setIsBuilding(false);
     }
   };
 
   return (
-    <section className="chat">
-      <h3>Change your plan</h3>
-      <p className="hint">Say what to change, like "add a photography class", "move STAT-S 300 to fall" or "make spring lighter".</p>
-      <ol className="lines" ref={list} aria-live="polite">
-        {lines.map((l, n) => <li key={n} className={`line ${l.role} ${l.kind ?? ""}`}>{l.text}</li>)}
-      </ol>
-      <form className="ask" onSubmit={(e) => { e.preventDefault(); void send(draft); }}>
-        <textarea aria-label="Your question or change" rows={2} value={draft} placeholder="Type a question or a change"
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(draft); } }} />
-        <button type="submit" className="primary">Send</button>
-      </form>
-      <div className="quick">{QUICK.map((q) => <button key={q} type="button" className="idea" onClick={() => void send(q)}>{q}</button>)}</div>
-    </section>
+    <form className="composer" onSubmit={build} aria-busy={isBuilding}>
+      <h1>{title}</h1>
+      <p className="muted">Start from a counselor's notes or from what you're into. CrimsonPath checks every class against IU's catalog.</p>
+      <div className="seg" role="tablist" aria-label="Build from">
+        {(["notes", "interests"] as const).map((m) => (
+          <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => setMode(m)}>
+            <Icon name={m === "notes" ? "notes" : "sparkle"} />{m === "notes" ? "Counselor notes" : "My interests"}
+          </button>
+        ))}
+      </div>
+      <textarea ref={box} aria-label={mode === "notes" ? "Counselor notes" : "Your interests"} rows={8} value={text}
+        placeholder={mode === "notes" ? "Paste notes from a counselor or career coach, including any classes they named" : "Subjects, hobbies, dream jobs. For example: I love sports and numbers, and I'm curious about photography"}
+        onChange={(e) => setTexts({ ...texts, [mode]: e.target.value })}
+        onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void build(); }} />
+      {mode === "interests" && (
+        <div className="ideas">{ideas.map((x) => (
+          <button key={x} type="button" className="chip-btn" onClick={() => setTexts({ ...texts, interests: text.trim() ? `${text.trim()}, ${x}` : `I'm interested in ${x}` })}><Icon name="plus" size={12} />{x}</button>
+        ))}</div>
+      )}
+      {error && <p className="error-box" role="alert">{error}</p>}
+      {isBuilding && <p className="status" role="status"><span className="spin" aria-hidden="true" />Matching your {mode === "notes" ? "notes" : "interests"} to the catalog. The first build loads the course matcher.</p>}
+      <div className="composer-actions">
+        <button type="button" className="btn ghost" onClick={() => setTexts({ ...texts, [mode]: mode === "notes" ? SAMPLE_NOTES : SAMPLE_INTERESTS })}>
+          {mode === "notes" ? "Try sample notes" : "Try a sample"}
+        </button>
+        <span className="spacer" />
+        {onCancel && <button type="button" className="btn ghost" onClick={onCancel}>Cancel</button>}
+        <button type="submit" className="btn primary" disabled={isBuilding}>{isBuilding ? "Building…" : "Build my roadmap"}<kbd>⌘↵</kbd></button>
+      </div>
+    </form>
+  );
+}
+
+// ---- Profile ----
+
+function ProfilePanel({ profile, onRetake, onEditTaken }: { profile: Profile; onRetake: () => void; onEditTaken: () => void }) {
+  const rows: [string, string][] = [
+    ["Year", profile.year], ["Major", profile.major + (profile.minor ? `, ${profile.minor} minor` : "")], ["Graduating", profile.gradTerm],
+    ["Credit brought in", profile.priorCredits], ["GenEd done", profile.genedDone.join(", ") || "None yet"], ["Interests", profile.interests.join(", ")],
+    ["Goal", profile.goal], ["Load", profile.credits], ["Summers", profile.summer.join(", ")], ["Language", profile.language],
+    ["Learns best", profile.learn.join(", ")], ["Keep to a minimum", profile.avoid.join(", ") || "Nothing in particular"], ["Hutton Honors", profile.honors],
+    ["Other commitments", `${profile.time} hours a week`], ["Classes taken", `${profile.taken.length + profile.takenOther.length}`],
+  ];
+  return (
+    <div className="profile">
+      <h1>Your profile</h1>
+      <dl className="props">{rows.map(([k, v]) => <div key={k} className="prop"><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+      {profile.extra && <p className="muted small">{profile.extra}</p>}
+      <div className="composer-actions">
+        <button type="button" className="btn" onClick={onEditTaken}><Icon name="list" />Edit classes taken</button>
+        <button type="button" className="btn primary" onClick={onRetake}><Icon name="undo" />Retake quiz</button>
+      </div>
+    </div>
+  );
+}
+
+function Modal({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
+  return (
+    <div className="overlay" role="presentation" onMouseDown={onClose}>
+      <div className="modal" role="dialog" aria-modal="true" aria-label={label} onMouseDown={(e) => e.stopPropagation()}>
+        <button type="button" className="icon-btn modal-close" onClick={onClose} aria-label="Close"><Icon name="x" /></button>
+        {children}
+      </div>
+    </div>
   );
 }

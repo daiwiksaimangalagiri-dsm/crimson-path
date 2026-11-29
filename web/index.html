@@ -4,6 +4,8 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
+    <!-- Apply the saved theme before first paint so dark mode doesn't flash white. -->
+    <script>try { if (localStorage.getItem("crimsonpath_theme") === "dark") document.documentElement.dataset.theme = "dark"; } catch {}</script>
     <title>CrimsonPath</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />

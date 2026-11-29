@@ -96,13 +96,22 @@ test("quiz, classes taken, build, chat change, saved roadmap", async ({ page }) 
   await expect(page.getByText(/^2 picked/)).toBeVisible();
   await page.getByRole("button", { name: "Show whole map" }).click();
   await page.keyboard.press("Escape");
-  await page.emulateMedia({ colorScheme: "dark" });
   await page.waitForTimeout(500);
   await shot(page, "7-map-whole");
+  // Dark mode is the student's choice, not the computer's: the app stays white until they switch.
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(page.locator("html")).not.toHaveAttribute("data-theme", "dark");
+  await page.getByRole("button", { name: "Switch to dark mode" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.waitForTimeout(300);
+  await shot(page, "7-map-dark");
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark"); // remembered, applied before first paint
+  await page.getByRole("button", { name: "Switch to light mode" }).click();
   await page.emulateMedia({ colorScheme: "light" });
 
   // Collapse the sidebar to a rail with [.
-  await page.getByRole("button", { name: /^Semesters/ }).click();
+  await page.getByRole("button", { name: /^Semesters/ }).first().click();
   await page.keyboard.press("[");
   await page.waitForTimeout(350);
   await page.screenshot({ path: "e2e/.results/8-collapsed-1280.png" });

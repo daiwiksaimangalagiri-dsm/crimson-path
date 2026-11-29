@@ -93,8 +93,9 @@ function changedTerm(before: Plan, after: Plan): string | undefined {
   return after.semesters.find((t) => sig(t) !== sig(before.semesters.find((x) => x.term === t.term)))?.term;
 }
 
-export function Planner({ profile, onRetake, onEditTaken, onStartOver, onEditAnswer, onRename }: {
+export function Planner({ profile, onRetake, onEditTaken, onStartOver, onEditAnswer, onRename, themeButton, theme, onToggleTheme }: {
   profile: Profile; onRetake: () => void; onEditTaken: () => void; onStartOver?: () => void; onEditAnswer?: (questionId: string) => void; onRename?: (name: string) => void;
+  themeButton?: ReactNode; theme?: "light" | "dark"; onToggleTheme?: () => void;
 }) {
   const [saved, setSaved] = useState<Built[]>(listSavedRoadmaps);
   const [built, setBuilt] = useState<Built | null>(() => saved[0] ?? null);
@@ -163,6 +164,7 @@ export function Planner({ profile, onRetake, onEditTaken, onStartOver, onEditAns
     { id: "chat", label: "Ask the assistant", group: "Actions", icon: "sparkle", keywords: "chat change", run: focusChat },
     { id: "sidebar", label: isSidebarOpen ? "Collapse sidebar" : "Expand sidebar", group: "Actions", icon: "sidebar", hint: "[", run: toggleSidebar },
     ...(built ? [{ id: "print", label: "Print or save as PDF", group: "Actions", icon: "notes" as const, keywords: "export download pdf share", run: () => { transition(() => { setView("semesters"); setSelected(null); }); setTimeout(() => window.print(), 300); } }] : []),
+    ...(onToggleTheme ? [{ id: "theme", label: theme === "dark" ? "Switch to light mode" : "Switch to dark mode", group: "Actions", icon: (theme === "dark" ? "sun" : "moon") as IconName, keywords: "theme dark light appearance", run: onToggleTheme }] : []),
     { id: "answers", label: "Edit your answers", group: "Actions", icon: "user", keywords: "quiz questions profile change", run: () => setModal("profile") },
     { id: "retake", label: "Retake the quiz", group: "Actions", icon: "undo", keywords: "profile questions", run: onRetake },
     { id: "taken", label: "Edit classes taken", group: "Actions", icon: "list", run: onEditTaken },
@@ -177,7 +179,7 @@ export function Planner({ profile, onRetake, onEditTaken, onStartOver, onEditAns
     <div className={`app${isSidebarOpen ? "" : " collapsed"}${isDrawerOpen ? " drawer" : ""}${selected ? " inspecting" : ""}`}>
       <Sidebar built={built} saved={saved} view={view} profile={profile} isOpen={isSidebarOpen}
         onToggle={toggleSidebar} onView={go} onOpen={open} onDelete={remove} onNew={() => setModal("composer")} onProfile={() => setModal("profile")}
-        onChat={focusChat}>
+        onChat={focusChat} themeButton={themeButton}>
         <Assistant built={built} profile={profile} onReply={onReply} inputRef={chatInput} />
       </Sidebar>
       <div className="scrim" onClick={() => setIsDrawerOpen(false)} aria-hidden="true" />
@@ -220,9 +222,9 @@ export function Planner({ profile, onRetake, onEditTaken, onStartOver, onEditAns
 
 // ---- Sidebar ----
 
-function Sidebar({ built, saved, view, profile, isOpen, onToggle, onView, onOpen, onDelete, onNew, onProfile, onChat, children }: {
+function Sidebar({ built, saved, view, profile, isOpen, onToggle, onView, onOpen, onDelete, onNew, onProfile, onChat, themeButton, children }: {
   built: Built | null; saved: Built[]; view: View; profile: Profile; isOpen: boolean; onToggle: () => void; onView: (v: View) => void;
-  onOpen: (r: Built) => void; onDelete: (id: string) => void; onNew: () => void; onProfile: () => void; onChat: () => void; children: ReactNode;
+  onOpen: (r: Built) => void; onDelete: (id: string) => void; onNew: () => void; onProfile: () => void; onChat: () => void; themeButton?: ReactNode; children: ReactNode;
 }) {
   const [isSwitching, setIsSwitching] = useState(false);
   return (
@@ -278,6 +280,7 @@ function Sidebar({ built, saved, view, profile, isOpen, onToggle, onView, onOpen
           <span className="avatar" aria-hidden="true">{initials(profile)}</span>
           <span className="hide-rail who-text"><b className="ellipsis">{profile.name || "Your profile"}</b><small className="ellipsis">{profile.year}, {profile.major}</small></span>
         </button>
+        {themeButton}
       </div>
     </aside>
   );

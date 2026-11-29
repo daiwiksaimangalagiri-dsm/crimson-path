@@ -2,15 +2,15 @@
    and IU Crimson only where something is active, picked or primary. */
 :root {
   --font: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --accent: #990000;
-  --accent-hover: #7d0000;
-  --accent-soft: rgb(153 0 0 / 0.07);
-  --accent-line: rgb(153 0 0 / 0.38);
-  --suggest: #2f6db0; /* suggested classes: blue, so they read apart from the counselor's crimson */
+  --accent: #d0102c;
+  --accent-hover: #ad0c24;
+  --accent-soft: rgb(208 16 44 / 0.08);
+  --accent-line: rgb(208 16 44 / 0.4);
+  --suggest: #1f6feb; /* suggested classes: blue, so they read apart from the counselor's crimson */
   --cream: #f4f1ea; /* IU Cream, warmed slightly for screens */
   /* One muted hue per GenEd area; tags show it as text on a light tint. */
   --ah: #8a3f7a; --sh: #1f7a6d; --nm: #4d7a1d; --wc: #a35d0a; --wl: #3f55b0; --ec: #9a3b2b; --mm: #2c6f8c;
-  --bg: #fcfcfb;
+  --bg: #ffffff;
   --side: #f5f4f2;
   --raised: #ffffff;
   --hover: rgb(31 29 27 / 0.045);
@@ -34,15 +34,14 @@
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   color-scheme: light;
 }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --accent: #e2564c; --accent-hover: #ee6d63; --accent-soft: rgb(226 86 76 / 0.13); --accent-line: rgb(226 86 76 / 0.5); --suggest: #6fa6e0; --cream: #1d1b19;
+/* Dark mode: only when the student turns it on (the toggle sets data-theme="dark" on <html>). */
+:root[data-theme="dark"] {
+    --accent: #ff4458; --accent-hover: #ff6575; --accent-soft: rgb(255 68 88 / 0.14); --accent-line: rgb(255 68 88 / 0.5); --suggest: #4d94ff; --cream: #1d1b19;
     --ah: #d68fc6; --sh: #6cc4b3; --nm: #9fca6a; --wc: #e2a65a; --wl: #95a6ec; --ec: #e38f7f; --mm: #79bfdc;
     --bg: #1a1918; --side: #151413; --raised: #211f1e; --hover: rgb(255 255 255 / 0.05); --line: rgb(255 255 255 / 0.07); --line-2: rgb(255 255 255 / 0.12);
     --edge: #45403b; --text: #ecebe8; --text-2: #a39f99; --text-3: #6f6b66; --on-accent: #1a1918;
     --warn: #e3a35a; --warn-bg: #2c2416; --bad-bg: #33201e; --shadow: none; --shadow-pop: 0 12px 32px rgb(0 0 0 / 0.5);
     color-scheme: dark;
-  }
 }
 
 * { box-sizing: border-box; }
@@ -405,7 +404,7 @@ label, .label { display: grid; gap: 6px; font-weight: 500; font-size: 12.5px; co
 
 /* Overlays: modal and command menu */
 .overlay { position: fixed; inset: 0; z-index: 50; display: grid; justify-items: center; align-items: start; padding: 12vh 16px 16px; background: rgb(20 18 16 / 0.28); backdrop-filter: blur(2px); animation: fade 0.15s ease; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .overlay { background: rgb(0 0 0 / 0.5); } }
+:root[data-theme="dark"] .overlay { background: rgb(0 0 0 / 0.5); }
 @keyframes fade { from { opacity: 0; } }
 @keyframes pop { from { opacity: 0; transform: translateY(-4px) scale(0.985); } }
 .modal { position: relative; width: min(600px, 100%); max-height: 78vh; overflow: auto; padding: 20px 22px 18px; background: var(--raised); border: 1px solid var(--line-2); border-radius: 12px; box-shadow: var(--shadow-pop); animation: pop 0.18s var(--ease); }
@@ -531,3 +530,12 @@ label, .label { display: grid; gap: 6px; font-weight: 500; font-size: 12.5px; co
 @media print { .sem-aside, .text-btn { display: none !important; } .sem-layout { display: block; } }
 .name-form .label { display: block; }
 .sem-aside .timeline button { grid-template-columns: 88px minmax(40px, 1fr) auto; }
+
+/* Theme toggle */
+.theme-btn { color: var(--text-3); }
+.flow-top .theme-btn { margin-left: 4px; }
+.flow-top .steps + .theme-btn { margin-left: 10px; }
+.flow-top .brand + .theme-btn { margin-left: auto; }
+.sb-foot { display: flex; align-items: center; gap: 2px; }
+.sb-foot .nav-item.who { flex: 1; min-width: 0; }
+.collapsed .sb-foot { flex-direction: column; }

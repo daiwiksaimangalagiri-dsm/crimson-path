@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { Profile } from "../shared/schemas.ts";
 import { getSavedProfile, saveProfile } from "./api.ts";
 import { Icon } from "./icons.tsx";
+import { useTheme } from "./theme.ts";
 import { QUIZ, Quiz, Taken } from "./Intake.tsx";
 import { Planner, transition } from "./Planner.tsx";
 import { Welcome } from "./Welcome.tsx";
@@ -25,6 +26,12 @@ export function App() {
   const [question, setQuestion] = useState(0);
   const [isBlank, setIsBlank] = useState(isFresh);
   const [name, setName] = useState(isFresh ? "" : profile?.name ?? "");
+  const [theme, toggleTheme] = useTheme();
+  const themeButton = (
+    <button type="button" className="icon-btn theme-btn" onClick={toggleTheme} aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"} title={theme === "dark" ? "Light mode" : "Dark mode"}>
+      <Icon name={theme === "dark" ? "sun" : "moon"} />
+    </button>
+  );
 
   const go = (next: Step, p: Profile | null = profile) => {
     if (p) saveProfile(p);
@@ -39,7 +46,7 @@ export function App() {
 
   if (step === "plan" && profile) {
     return <Planner profile={profile} onRetake={() => editAnswer("year")} onEditTaken={() => go("taken")} onStartOver={() => { setIsBlank(false); setQuestion(0); go("welcome"); }} onEditAnswer={editAnswer}
-      onRename={(n) => { setName(n); go("plan", { ...profile, name: n.trim() || undefined }); }} />;
+      onRename={(n) => { setName(n); go("plan", { ...profile, name: n.trim() || undefined }); }} themeButton={themeButton} theme={theme} onToggleTheme={toggleTheme} />;
   }
 
   return (
@@ -56,6 +63,7 @@ export function App() {
             ))}
           </ol>
         )}
+        {themeButton}
       </header>
       {step === "welcome" && (
         <Welcome initialName={name} onStart={(n) => {

@@ -21,9 +21,25 @@ The system SHALL build the roadmap in the browser from the profile, classes take
 - **WHEN** a sophomore with a 15-credit load builds a roadmap
 - **THEN** no suggested class in their first year of the plan is 300-level or higher, and no semester goes over 15 credits
 
-#### Scenario: Avoiding math
-- **WHEN** the student said they'd rather avoid math and coding
-- **THEN** no suggested class has calculus or programming in its title
+#### Scenario: Keeping things to a minimum
+- **WHEN** the student wants heavy math and lots of coding kept to a minimum
+- **THEN** no suggested class outside a needed GenEd area has calculus or programming in its title
+
+#### Scenario: Credit brought in
+- **WHEN** a freshman graduating Spring 2030 brings 30 or more credits and has taken a 4-credit class
+- **THEN** the plan holds at most 86 credits
+
+#### Scenario: Finished GenEds and language
+- **WHEN** the student finished A&H and S&H and chose French
+- **THEN** no class is added to cover A&H or S&H, and World Languages is covered by a French class
+
+#### Scenario: No language
+- **WHEN** the student chose no language classes
+- **THEN** no class is added to cover World Languages
+
+#### Scenario: Med, law or grad school
+- **WHEN** the student is aiming for med, dental or health school
+- **THEN** biology, chemistry and health classes rank higher, and a research or methods class appears near the end of the plan
 
 ### Requirement: Interests are matched by meaning
 The system SHALL rank classes by how close their title and description are in meaning to the student's interests and text, using a model that runs in the browser. If the model can't load, it SHALL fall back to word matching and the build SHALL still succeed. Each suggested class SHALL say what it matched.

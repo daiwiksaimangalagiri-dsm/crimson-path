@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type K
 import termRows from "../shared/data/terms.json" with { type: "json" };
 import { catalog, firstNum, GENED_AREAS, genedOf, norm } from "../shared/catalog.ts";
 import { upcomingTerms } from "../shared/programs.ts";
+import { creditsEarned } from "../shared/rules.ts";
 import type { ChatMessage, Mode, Plan, Profile, SavedRoadmap } from "../shared/schemas.ts";
 import { createChatReply, createRoadmap, deleteSavedRoadmap, listSavedRoadmaps, updateSavedRoadmap } from "./api.ts";
 import { CourseMap } from "./CourseMap.tsx";
@@ -37,7 +38,7 @@ const DEGREE_CREDITS = 120;
 
 // Credits already earned (from the catalog) and planned, plus regular semesters left until graduation.
 export function progressOf(plan: Plan, profile: Profile, now: Date) {
-  const taken = profile.taken.reduce((a, c) => a + firstNum(catalog.byCode.get(norm(c))?.[0]?.credits ?? ""), 0);
+  const taken = creditsEarned(profile);
   const planned = plan.semesters.flatMap((t) => t.items).reduce((a, i) => a + firstNum(i.credits), 0);
   const terms = upcomingTerms(now, 20);
   const end = terms.indexOf(profile.gradTerm);
@@ -49,7 +50,10 @@ export function progressOf(plan: Plan, profile: Profile, now: Date) {
 export function genedCoverage(plan: Plan, profile: Profile) {
   const taken = profile.taken.flatMap((c) => genedOf(catalog.byCode.get(norm(c))?.[0] ?? { attributes: "" }));
   const planned = plan.semesters.flatMap((t) => t.items.flatMap((i) => i.gened));
-  return GENED_AREAS.map((area) => ({ area, taken: taken.filter((a) => a === area).length, planned: planned.filter((a) => a === area).length }));
+  return GENED_AREAS.map((area) => ({
+    area, done: profile.genedDone.includes(area), skipped: area === "World Languages" && profile.language === "No language classes",
+    taken: taken.filter((a) => a === area).length, planned: planned.filter((a) => a === area).length,
+  }));
 }
 
 export function Planner({ profile, onRetake, onEditTaken }: { profile: Profile; onRetake: () => void; onEditTaken: () => void }) {
@@ -97,7 +101,9 @@ export function Planner({ profile, onRetake, onEditTaken }: { profile: Profile; 
     if (built?.id === id) setBuilt(list[0] ?? null);
   };
 
-  const chips = [profile.year, profile.major + (profile.minor ? ` + ${profile.minor} minor` : ""), `Graduating ${profile.gradTerm}`, ...profile.interests, profile.goal, profile.credits, `Math and coding: ${profile.math.toLowerCase()}`];
+  const chips = [profile.year, profile.major + (profile.minor ? ` + ${profile.minor} minor` : ""), `Graduating ${profile.gradTerm}`, ...profile.interests, profile.goal, profile.credits, ...(profile.avoid.length ? [`Keeping to a minimum: ${profile.avoid.join(", ").toLowerCase()}`] : []),
+    ...(profile.language !== "No language classes" ? [`Language: ${profile.language}`] : []), ...(profile.honors === "Yes" ? ["Hutton Honors"] : []),
+    ...(profile.priorCredits !== "None" ? [`${profile.priorCredits} credits brought in`] : [])];
   const ideas = [...profile.interests.filter((x) => x !== "Not sure yet"), `More ${profile.major}`];
   const nTaken = profile.taken.length + profile.takenOther.length;
 
@@ -231,7 +237,7 @@ function Roadmap({ built, profile, onChange, onCreate }: { built: Built; profile
         <div className="grad" aria-label={`${prog.taken} credits taken and ${prog.planned} planned, of ${DEGREE_CREDITS}`}>
           <div className="grad-bar" aria-hidden="true"><i className="taken" style={{ width: pct(prog.taken) }} /><i className="planned" style={{ width: pct(prog.planned) }} /></div>
           <p>
-            <span><i className="key taken" aria-hidden="true" />{prog.taken} credits taken</span>
+            <span><i className="key taken" aria-hidden="true" />{prog.taken} credits so far</span>
             <span><i className="key planned" aria-hidden="true" />{prog.planned} in this plan</span>
             <span className="muted">of {DEGREE_CREDITS} to graduate{prog.left !== null && `, ${prog.left} ${prog.left === 1 ? "semester" : "semesters"} until ${profile.gradTerm}`}</span>
           </p>
@@ -312,9 +318,9 @@ function Roadmap({ built, profile, onChange, onCreate }: { built: Built; profile
         <h3>GenEd areas</h3>
         <ul>
           {genedCoverage(plan, profile).map((g) => (
-            <li key={g.area} className={g.taken + g.planned ? "has" : ""}>
+            <li key={g.area} className={g.done || g.taken + g.planned ? "has" : ""}>
               <b>{g.area}</b>
-              <span>{g.taken + g.planned ? `${g.taken ? `${g.taken} taken` : ""}${g.taken && g.planned ? ", " : ""}${g.planned ? `${g.planned} planned` : ""}` : "none yet"}</span>
+              <span>{g.done ? "done before IU" : g.taken + g.planned ? `${g.taken ? `${g.taken} taken` : ""}${g.taken && g.planned ? ", " : ""}${g.planned ? `${g.planned} planned` : ""}` : g.skipped ? "skipped: no language classes" : "none yet"}</span>
             </li>
           ))}
         </ul>

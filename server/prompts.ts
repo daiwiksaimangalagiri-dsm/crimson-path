@@ -30,9 +30,13 @@ export function profileText(p: Profile): string {
 - Goal after graduation: ${p.goal}
 - Preferred load: ${p.credits} credit hours per semester
 - Learns best through: ${p.learn.join(", ")}
-- Math/coding comfort: ${p.math}
+- Credit brought in (AP, IB, dual, transfer): ${p.priorCredits}
+- GenEd areas already finished: ${p.genedDone.join(", ") || "none"}
+- Language to study: ${p.language}
+- Keep to a minimum: ${p.avoid.join(", ") || "nothing in particular"}
+- Hutton Honors College: ${p.honors}
 - Weekly hours for outside commitments: ${p.time}
-- Other notes: ${p.extra || "none"}`;
+- Dream job and other notes: ${p.extra || "none"}`;
 }
 
 export const SUMMER_CLASSES = "Take summer classes";

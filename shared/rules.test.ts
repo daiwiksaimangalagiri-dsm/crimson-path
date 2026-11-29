@@ -9,7 +9,7 @@ const rank = keywordRanker(catalog);
 const profile: Profile = {
   year: "Sophomore", school: "Luddy School of Informatics, Computing, and Engineering", major: "Informatics", minor: "Business",
   gradTerm: "Spring 2029", summer: ["Internship or job"], interests: ["UX & design", "Data & analytics"], goal: "A full-time job",
-  credits: "14–15 (typical)", learn: ["Hands-on projects"], math: "Fine in small doses", time: "5–10", taken: ["INFO-I 101", "ENG-W 131"], takenOther: [],
+  credits: "14–15 (typical)", learn: ["Hands-on projects"], priorCredits: "None", genedDone: [], language: "Spanish", avoid: [], honors: "No", time: "5–10", taken: ["INFO-I 101", "ENG-W 131"], takenOther: [],
 };
 const NOTES = `Career coach meeting
 - Take INFO-I 201 next semester.
@@ -43,13 +43,14 @@ describe("free planner", () => {
     expect(items(plan).some((i) => /Business minor/.test(i.reason))).toBe(true);
   });
 
-  it("follows interests and keeps away from math when asked", async () => {
-    const p: Profile = { ...profile, math: "I'd rather avoid them", summer: ["Take summer classes"] };
+  it("follows interests and keeps what the student asked to minimize out of suggestions", async () => {
+    const p: Profile = { ...profile, avoid: ["Heavy math", "Lots of coding"], summer: ["Take summer classes"] };
     const { plan } = await buildRoadmap({ mode: "interests", text: "photography and sports marketing", profile: p }, rank, now);
     expect(plan.semesters.some((t) => t.term === "Summer 2027")).toBe(true);
     expect(items(plan).every((i) => i.origin === "suggested")).toBe(true);
     expect(items(plan).some((i) => /photograph|sport/i.test(i.name))).toBe(true);
-    expect(items(plan).some((i) => /calculus|programming/i.test(i.name))).toBe(false);
+    // GenEd areas the student still needs are exempt; everything else skips math- and coding-heavy titles.
+    expect(items(plan).filter((i) => !i.reason.startsWith("Covers")).some((i) => /calculus|programming/i.test(i.name))).toBe(false);
   });
 
   it("answers and changes the plan from chat phrases", async () => {
@@ -76,7 +77,7 @@ describe("free planner", () => {
     expect(items(area.plan ?? plan).filter((i) => genedOf({ attributes: i.gened.join(", ") }).includes("A&H")).length).toBeGreaterThan(0);
 
     expect((await ask("Why these classes?")).reply).toContain("INFO-I 201: Your counselor named this class.");
-    expect((await ask("can I graduate early?")).reply).toMatch(/credits taken/);
+    expect((await ask("can I graduate early?")).reply).toMatch(/credits so far/);
     expect((await ask("which gen ed areas are left?")).reply).toMatch(/Not covered|every GenEd area/);
     const lost = await ask("tell me a joke");
     expect(lost.plan).toBeNull();
@@ -95,5 +96,21 @@ describe("free planner", () => {
     expect(items(plan).map((i) => i.code).sort()).toEqual([...picks].sort());
     expect(plan.semesters.find((t) => t.term === "Spring 2027")?.items.some((i) => i.code === "INFO-I 201" && i.origin === "counselor")).toBe(true);
     expect(items(plan).filter((i) => i.reason === "You picked this on your course map.")).toHaveLength(3);
+  });
+
+  it("uses prior credit, finished GenEds, the chosen language, honors and the goal", async () => {
+    const base = await buildRoadmap({ mode: "interests", text: "user research", profile: { ...profile, year: "Freshman", gradTerm: "Spring 2030" } }, rank, now);
+    // A freshman graduating Spring 2030 would plan past 120 credits without the credit they bring.
+    const p: Profile = { ...profile, year: "Freshman", gradTerm: "Spring 2030", priorCredits: "30 or more", genedDone: ["A&H", "S&H"], language: "French", honors: "Yes", goal: "Med, dental or health school" };
+    const { plan } = await buildRoadmap({ mode: "interests", text: "user research", profile: p }, rank, now);
+    const credits = (pl: Plan) => items(pl).reduce((a, i) => a + firstNum(i.credits), 0);
+    expect(credits(plan)).toBeLessThanOrEqual(120 - 30 - 4); // 30 brought in, INFO-I 101 taken
+    expect(credits(plan)).toBeLessThan(credits(base.plan));
+    expect(items(plan).some((i) => i.reason === "Covers A&H, a GenEd area you haven't covered yet.")).toBe(false);
+    expect(items(plan).some((i) => /FRENCH/.test(i.name) && /French/.test(i.reason))).toBe(true);
+    expect(items(plan).some((i) => /med, dental or health school applications/.test(i.reason))).toBe(true);
+
+    const none = await buildRoadmap({ mode: "interests", text: "user research", profile: { ...profile, language: "No language classes" } }, rank, now);
+    expect(items(none.plan).some((i) => i.gened.includes("World Languages") && i.reason.startsWith("Covers"))).toBe(false);
   });
 });

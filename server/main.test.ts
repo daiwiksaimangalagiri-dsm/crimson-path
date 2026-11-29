@@ -6,7 +6,7 @@ import { createHandler } from "./main.ts";
 
 const profile = {
   year: "Sophomore", school: "Luddy School of Informatics, Computing, and Engineering", major: "Informatics", gradTerm: "Spring 2029", summer: ["Internship"], interests: ["UX & design"], goal: "A full-time job", credits: "14–15 (typical)",
-  learn: ["Hands-on projects"], math: "Fine in small doses", time: "5–10", taken: ["INFO-I 101"], takenOther: [],
+  learn: ["Hands-on projects"], priorCredits: "None", genedDone: [], language: "Spanish", avoid: [], honors: "No", time: "5–10", taken: ["INFO-I 101"], takenOther: [],
 };
 const notes = "Take INFO-I 201 next semester. Coach also mentioned BUS-M 999. Join a UX club.";
 

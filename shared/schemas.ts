@@ -25,7 +25,12 @@ export const ProfileSchema = z.object({
   goal: z.string().min(1),
   credits: z.string().min(1),
   learn: z.array(z.string().max(100)).max(2),
-  math: z.string().min(1),
+  // Added 2026-11-28; profiles saved before then get these defaults instead of failing to load.
+  priorCredits: z.string().max(40).catch("None"),
+  genedDone: z.array(z.string().max(60)).max(8).catch([]),
+  language: z.string().max(60).catch("No language classes"),
+  avoid: z.array(z.string().max(60)).max(3).catch([]),
+  honors: z.string().max(60).catch("No"),
   time: z.string().min(1),
   extra: z.string().max(2000).optional(),
   taken: z.array(z.string().max(20)).max(200).default([]),

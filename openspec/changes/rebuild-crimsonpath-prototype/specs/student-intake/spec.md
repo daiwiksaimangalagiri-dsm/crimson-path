@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Collects who the student is (year, IU school, major and minor, expected graduation, interests, goals, load, summer plans, learning style, comfort with math and coding, outside commitments) and which classes they have already taken, so every roadmap is tailored to them.
+Collects who the student is (year, IU school, major and minor, expected graduation, credit brought in, GenEd areas finished, interests, goal, load, summer plans, language, learning style, what to keep to a minimum, honors, outside commitments, dream job) and which classes they have already taken, so every roadmap is tailored to them.
 
 ## ADDED Requirements
 
@@ -13,12 +13,12 @@ The system SHALL show new students a short welcome screen that says what Crimson
 - **WHEN** a student with no saved profile opens the app
 - **THEN** the welcome screen is shown, and "Start" opens question 1
 
-### Requirement: Intake quiz asks twelve questions in order
-The system SHALL show the intake quiz one question at a time, in this order: year, school at IU, major and optional minor, expected graduation term, career interests (up to 3), goal after graduation, credit hours per semester, summer plans (up to 2), learning style (up to 2), comfort with math and coding, weekly hours for outside commitments, and an optional free-text note. On wide screens the system SHALL list every question beside the current one with the answers given so far.
+### Requirement: Intake quiz asks sixteen questions in order
+The system SHALL show the intake quiz one question at a time, in this order: year, school at IU, major and optional minor, expected graduation term, credits brought in from AP, IB, dual credit or transfer (None, 1–9, 10–19, 20–29, 30 or more), GenEd areas already finished (any of the seven, or None yet), career interests (up to 3), goal after graduation (a full-time job, med, dental or health school, law school, grad school, starting a business, not sure), credit hours per semester, summer plans (up to 2), a language to study (Spanish, French, German, Chinese, Japanese, another, or none), learning style (up to 2), what to keep to a minimum (up to 3 of heavy math, lots of coding, writing-heavy classes, lab sciences, public speaking, or nothing in particular), Hutton Honors College membership, weekly hours for outside commitments, and an optional dream job and note. "None yet" and "Nothing in particular" SHALL clear the other answers to their question, and picking another answer SHALL clear them. Profiles saved before these questions existed SHALL still load, with no prior credit, no finished GenEds, no language, nothing to minimize and no honors. On wide screens the system SHALL list every question beside the current one with the answers given so far.
 
 #### Scenario: Progress through the quiz
 - **WHEN** the student starts the quiz
-- **THEN** the system shows question 1 of 12 with a progress indicator, and a Back control from question 2 onward
+- **THEN** the system shows question 1 of 16 with a progress indicator, and a Back control from question 2 onward
 
 #### Scenario: Single-choice answer advances
 - **WHEN** the student picks an option on a single-choice question

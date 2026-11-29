@@ -31,8 +31,40 @@ const LEARN_WORDS: Record<string, RegExp> = {
   "Discussion & writing": /seminar|writing|discussion|composition/i,
   "Labs & research": /laborator|\blab\b|research|methods/i,
 };
-const MATHY = /calculus|programming|algorithm|differential|linear algebra|discrete|computer science/i;
-const SKIP = /\b(topics|independent|internship|readings|thesis|practicum|special|directed|field|overseas|abroad|honors|individual|variable)\b/i;
+// "What would you rather keep to a minimum?" Matched on titles only; descriptions mention too much.
+const AVOID: Record<string, RegExp> = {
+  "Heavy math": /calculus|differential|linear algebra|discrete|mathematical|finite math|probability/i,
+  "Lots of coding": /programming|software|algorithm|computer science|data structures|coding|web development/i,
+  "Writing-heavy classes": /writing|composition|rhetoric|essay|journalism/i,
+  "Lab sciences": /laborator|\blab\b|chemistry|physics|biology|anatomy/i,
+  "Public speaking": /speech|public speaking|presentation|debate|oral communication/i,
+};
+// What med, law and grad school applications look for, added to the matcher's query.
+const GOAL_WORDS: Record<string, string> = {
+  "Med, dental or health school": "biology chemistry anatomy physiology health medicine",
+  "Law school": "law legal reasoning argument writing ethics politics",
+  "Grad school (master's or PhD)": "research methods theory analysis",
+  "Starting my own business": "entrepreneurship startup business venture innovation management",
+};
+const RESEARCH_GOALS = new Set(["Med, dental or health school", "Law school", "Grad school (master's or PhD)"]);
+const SKIP = /\b(topics|independent|internship|readings|thesis|practicum|special|directed|field|overseas|abroad|individual|variable)\b/i;
+const HONORS = /\bhonors\b/i;
+// Lower ends of the quiz ranges, so the plan never undercounts what's left.
+const PRIOR: Record<string, number> = { "None": 0, "1–9": 3, "10–19": 10, "20–29": 20, "30 or more": 30 };
+const LANGUAGES = ["Spanish", "French", "German", "Chinese", "Japanese"];
+
+// Credits the student already has: IU classes taken plus AP, IB, dual or transfer credit.
+export const creditsEarned = (p: Profile, cat: Catalog = defaultCatalog): number =>
+  p.taken.reduce((a, code) => a + firstNum(cat.byCode.get(norm(code))?.[0]?.credits ?? ""), 0) + (PRIOR[p.priorCredits] ?? 0);
+
+// GenEd areas the plan doesn't need to fill: finished ones, taken ones, and World Languages when the student skips languages.
+export const genedCovered = (p: Profile, cat: Catalog = defaultCatalog): Set<string> => new Set([
+  ...p.genedDone,
+  ...p.taken.flatMap((code) => genedOf(cat.byCode.get(norm(code))?.[0] ?? { attributes: "" })),
+  ...(p.language === "No language classes" ? ["World Languages"] : []),
+]);
+
+const avoids = (p: Profile, c: Course): boolean => p.avoid.some((a) => AVOID[a]?.test(c.title));
 
 export const loadOf = (p: Profile): number => Math.max(firstNum((p.credits.match(/\d+/g) ?? []).at(-1) ?? "15") - (p.time === "20+" ? 3 : 0), 9);
 
@@ -59,6 +91,8 @@ const queryOf = (p: Profile, mode: Mode, text: string): string => [
   ...p.interests.map((i) => INTEREST_WORDS[i] ?? ""),
   text.replace(/\b[A-Z]{2,5}[-\s]?[A-Z][-\s]?\d{3}\b/g, ""),
   p.extra ?? "",
+  p.extra ?? "", // the dream job counts twice: it's the most specific thing the student says
+  GOAL_WORDS[p.goal] ?? "",
   mode === "interests" ? text : "",
 ].join(" ").trim();
 
@@ -67,7 +101,8 @@ type Ctx = { cat: Catalog; p: Profile; scores: Float32Array; taken: Set<string>;
 function fitOf(c: Course, p: Profile): string {
   const why = p.learn.filter((l) => LEARN_WORDS[l]?.test(`${c.title} ${c.description.slice(0, 300)}`));
   if (why[0]) return `Suits how you learn best: ${why[0].toLowerCase()}.`;
-  if (p.math === "I'd rather avoid them") return "Light on math and coding.";
+  const kept = p.avoid.filter((a) => AVOID[a]);
+  if (kept[0]) return `Keeps ${kept.map((a) => a.toLowerCase()).join(" and ")} to a minimum, as you asked.`;
   return `Fits a ${p.credits.split(" ")[0]}-credit semester.`;
 }
 
@@ -80,7 +115,7 @@ function interestReason(c: Course, p: Profile, mode: Mode, text: string): string
   return i ? `Matches your interest in ${i.toLowerCase()}.` : "Close to the interests you described.";
 }
 
-// The best course passing `ok`, by meaning score plus small boosts for learning style and math comfort.
+// The best course passing `ok`, by meaning score plus small boosts for learning style and honors sections.
 function best(ctx: Ctx, ok: (c: Course) => boolean, byLevel = false): Course | undefined {
   let top: Course | undefined;
   let topScore = -Infinity;
@@ -89,19 +124,21 @@ function best(ctx: Ctx, ok: (c: Course) => boolean, byLevel = false): Course | u
     const text = `${c.title} ${c.description.slice(0, 300)}`;
     let s = ctx.scores[i] ?? 0;
     for (const l of ctx.p.learn) if (LEARN_WORDS[l]?.test(text)) s += 0.05;
-    if (ctx.p.math === "I enjoy them" && MATHY.test(text)) s += 0.05;
+    if (ctx.p.honors === "Yes" && HONORS.test(c.title)) s += 0.05;
     if (byLevel) s -= level(c.code) / 400; // lower-level classes first for the major
     if (s > topScore) { top = c; topScore = s; }
   });
   return top;
 }
 
-function eligible(ctx: Ctx, maxLevel: number, room: number) {
+// `required` is for GenEd areas the student still needs: those ignore "keep to a minimum".
+function eligible(ctx: Ctx, maxLevel: number, room: number, required = false) {
   return (c: Course): boolean => {
     const lvl = level(c.code);
     const cr = firstNum(c.credits);
     return lvl >= 100 && lvl <= maxLevel && cr >= 1 && cr <= room && !c.credits.includes("–") && !SKIP.test(c.title)
-      && !(ctx.p.math === "I'd rather avoid them" && MATHY.test(c.title))
+      && (ctx.p.honors === "Yes" || !HONORS.test(c.title))
+      && (required || !avoids(ctx.p, c))
       && !ctx.taken.has(norm(c.code)) && !ctx.inPlan.has(norm(c.code));
   };
 }
@@ -121,9 +158,9 @@ export async function buildRoadmap(
   const terms = planTerms(p, now);
   const majorDepts = DEPTS[p.major] ?? [];
   const minorDepts = p.minor ? DEPTS[p.minor] ?? [] : [];
-  const covered = new Set(p.taken.flatMap((code) => genedOf(cat.byCode.get(norm(code))?.[0] ?? { attributes: "" })));
+  const covered = genedCovered(p, cat);
   const counselor = detected.flatMap((d) => (d.status === "found" && d.course ? [d.course.code] : []));
-  let credits = p.taken.reduce((a, code) => a + firstNum(cat.byCode.get(norm(code))?.[0]?.credits ?? ""), 0);
+  let credits = creditsEarned(p, cat);
 
   const semesters = terms.map((term, i) => {
     const items: PlanItem[] = [];
@@ -152,7 +189,13 @@ export async function buildRoadmap(
     for (let n = 0; n < 2; n++) add(pickIn(majorDepts), "suggested", `Builds your ${p.major} major.`);
     // 3. One class for a GenEd area not covered yet.
     const gap = GENED_AREAS.find((a) => !covered.has(a));
-    if (gap) add(best(ctx, (c) => genedOf(c).includes(gap) && eligible(ctx, maxLevel, room())(c)), "suggested", `Covers ${gap}, a GenEd area you haven't covered yet.`);
+    // World Languages uses the language the student chose.
+    const lang = gap === "World Languages" ? LANGUAGES.find((l) => l === p.language)?.toUpperCase() : undefined;
+    if (gap) {
+      const c = (lang && best(ctx, (x) => x.title.includes(lang) && genedOf(x).includes(gap) && eligible(ctx, maxLevel, room(), true)(x), true))
+        || best(ctx, (x) => genedOf(x).includes(gap) && eligible(ctx, maxLevel, room(), true)(x));
+      add(c, "suggested", lang && c?.title.includes(lang) ? `Starts your ${p.language} and covers World Languages.` : `Covers ${gap}, a GenEd area you haven't covered yet.`);
+    }
     // 4. One class for the student's interests.
     const interest = () => {
       const c = best(ctx, eligible(ctx, maxLevel, room()));
@@ -161,13 +204,14 @@ export async function buildRoadmap(
     if (query) interest();
     // 5. One minor class.
     if (minorDepts.length) add(pickIn(minorDepts), "suggested", `Counts toward your ${p.minor} minor.`);
+    // 5b. Med, law or grad school: a research class in each of the last two semesters, before filler takes the room.
+    // "Last two" means near the end of the credits too: credit brought in can finish the degree before the graduation term.
+    if (RESEARCH_GOALS.has(p.goal) && (i >= terms.length - 2 || DEGREE_CREDITS - credits <= 2 * loadOf(p))) {
+      add(best(ctx, (c) => /research|methods/i.test(c.title) && eligible(ctx, 499, Math.min(4, DEGREE_CREDITS - credits))(c)), "suggested", `Research experience helps ${p.goal.toLowerCase().replace(/ \(.*\)/, "")} applications.`);
+    }
     // 6. Fill the rest of the load: major first, then interests.
     while (room() >= 1 && (add(pickIn(majorDepts), "suggested", `Builds your ${p.major} major.`)
       || interest()));
-    // Graduate or professional school: a research class in the last two semesters.
-    if (p.goal === "Grad or professional school" && i >= terms.length - 2) {
-      add(best(ctx, (c) => /research|methods/i.test(c.title) && eligible(ctx, 499, 4)(c)), "suggested", "Research experience helps grad and professional school applications.");
-    }
     return { term, items };
   });
 
@@ -182,7 +226,7 @@ export async function buildRoadmap(
     ? lines.filter((l) => /\b(take|add|join|look|consider|recommend|try)\b/i.test(l)).slice(0, 6)
     : [...p.interests.filter((i) => INTEREST_WORDS[i]), ...words(text).slice(0, 4)];
   const plan: Plan = {
-    profile_summary: `Built from your ${mode === "notes" ? "counselor's notes" : "interests"} and your ${p.major} major, planned through ${terms.at(-1) ?? p.gradTerm} at about ${loadOf(p)} credits a semester${p.math === "I'd rather avoid them" ? ", light on math and coding" : ""}.`,
+    profile_summary: `Built from your ${mode === "notes" ? "counselor's notes" : "interests"} and your ${p.major} major, planned through ${terms.at(-1) ?? p.gradTerm} at about ${loadOf(p)} credits a semester${p.avoid.length ? `, keeping ${p.avoid.map((a) => a.toLowerCase()).join(" and ")} to a minimum` : ""}.`,
     suggestions, semesters, ask_advisor: ask,
   };
   return { plan: checkPlan(cat, plan, detected, mode, p.taken), detected };
@@ -261,16 +305,16 @@ export async function replyToChat(r: ChatRequest, rank: Ranker, now: Date, cat: 
       : say("Those semesters are already light, or every class left is one your counselor named.");
   }
 
-  const taken = p.taken.reduce((a, c) => a + firstNum(cat.byCode.get(norm(c))?.[0]?.credits ?? ""), 0);
+  const taken = creditsEarned(p, cat);
   const planned = creditsOf(all);
   if (/\b(graduat|on track|finish|early)/i.test(m)) {
     const left = DEGREE_CREDITS - taken - planned;
     return say(left > 0
-      ? `You have ${taken} credits taken and ${planned} planned, so ${left} more are needed for ${DEGREE_CREDITS}. Graduating early would mean heavier semesters or summer classes. Check with your advisor, since your degree also has required courses.`
+      ? `You have ${taken} credits so far (IU classes plus credit you brought) and ${planned} planned, so ${left} more are needed for ${DEGREE_CREDITS}. Graduating early would mean heavier semesters or summer classes. Check with your advisor, since your degree also has required courses.`
       : `Your taken and planned classes reach ${taken + planned} credits, at least the ${DEGREE_CREDITS} IU needs. Ask your advisor whether your degree requirements are met too.`);
   }
   if (/\bgen ?eds?\b|\brequirement|\bareas?\b/i.test(m)) {
-    const have = new Set([...all.flatMap((i) => i.gened), ...p.taken.flatMap((c) => genedOf(cat.byCode.get(norm(c))?.[0] ?? { attributes: "" }))]);
+    const have = new Set([...all.flatMap((i) => i.gened), ...genedCovered(p, cat)]);
     const missing = GENED_AREAS.filter((a) => !have.has(a));
     return say(missing.length ? `Not covered yet: ${missing.join(", ")}. Ask "add an ${missing[0]} class" to add one.` : "Your taken and planned classes touch every GenEd area. Check the exact counts with your advisor.");
   }

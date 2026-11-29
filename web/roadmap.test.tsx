@@ -9,7 +9,7 @@ import { nextDeadline, Planner } from "./Planner.tsx";
 // The meaning model isn't loaded in tests; keyword matching stands in for it.
 vi.mock("./semantic.ts", () => ({ getRanker: () => Promise.resolve(keywordRanker(catalog)) }));
 
-const profile = { year: "Junior", school: "Luddy School of Informatics, Computing, and Engineering", major: "Informatics", gradTerm: "Spring 2028", summer: ["Internship or job"], interests: ["UX & design"], goal: "A full-time job", credits: "14–15 (typical)", learn: ["Hands-on projects"], math: "I enjoy them", time: "5–10", taken: [], takenOther: [] };
+const profile = { year: "Junior", school: "Luddy School of Informatics, Computing, and Engineering", major: "Informatics", gradTerm: "Spring 2028", summer: ["Internship or job"], interests: ["UX & design"], goal: "A full-time job", credits: "14–15 (typical)", learn: ["Hands-on projects"], priorCredits: "None", genedDone: [], language: "Spanish", avoid: [], honors: "No", time: "5–10", taken: [], takenOther: [] };
 const plan = PlanSchema.parse({ profile_summary: "Tailored.", suggestions: [], ask_advisor: [], semesters: [
   { term: "Spring 2027", items: [{ type: "class", origin: "counselor", name: "X", code: "INFO-I 201", deadline: "Before Spring 2027 classes begin (Jan 11, 2027)", reason: "r", fit: "", credits: "4", offered: "" }] }] });
 

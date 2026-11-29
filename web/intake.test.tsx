@@ -17,14 +17,62 @@ describe("quiz", () => {
     fireEvent.change(screen.getByRole("combobox", { name: "Major" }), { target: { value: "My own major" } });
     click("Next");
     click("Spring 2029");
+    click("None");
+    click("None yet");
+    click("Next");
     for (const o of ["Tech & software", "UX & design", "Data & analytics", "Law & policy"]) click(o);
     expect(screen.getByRole("alert").textContent).toBe("Pick up to 3.");
     expect(screen.getByRole("button", { name: "Law & policy" }).getAttribute("aria-pressed")).toBe("false");
   });
 });
 
+describe("quiz questions", () => {
+  it("asks 16 questions, none about math, and keeps \"none\" answers exclusive", () => {
+    const onDone = vi.fn();
+    render(<Quiz initial={null} onDone={onDone} />);
+    expect(screen.getByText("Question 1 of 16")).toBeTruthy();
+    expect(screen.queryByText(/math and coding/i)).toBeNull();
+    click("Freshman");
+    click("Kelley School of Business");
+    fireEvent.change(screen.getByRole("combobox", { name: "Major" }), { target: { value: "Accounting" } });
+    click("Next");
+    click("Spring 2030");
+    click("10–19");
+    click("A&H");
+    click("World Cultures");
+    click("None yet");
+    expect(screen.getByRole("button", { name: "A&H" }).getAttribute("aria-pressed")).toBe("false");
+    click("English Composition");
+    expect(screen.getByRole("button", { name: "None yet" }).getAttribute("aria-pressed")).toBe("false");
+    click("Next");
+    click("Business & finance");
+    click("Next");
+    click("Law school");
+    click("14–15 (typical)");
+    click("Internship or job");
+    click("Next");
+    click("Spanish");
+    click("Lectures & reading");
+    click("Next");
+    click("Lots of coding");
+    click("Next");
+    click("Yes");
+    click("5–10");
+    fireEvent.change(screen.getByRole("textbox", { name: "What job would you love five years from now?" }), { target: { value: "Tax attorney" } });
+    click("Continue");
+    expect(onDone).toHaveBeenCalledWith(expect.objectContaining({
+      priorCredits: "10–19", genedDone: ["English Composition"], goal: "Law school", language: "Spanish", avoid: ["Lots of coding"], honors: "Yes", extra: "Tax attorney",
+    }));
+  });
+
+  it("loads a profile saved before the new questions", () => {
+    localStorage.setItem("crimsonpath_profile_v4", JSON.stringify({ year: "Junior", school: "s", major: "Informatics", gradTerm: "Spring 2028", summer: [], interests: [], goal: "A full-time job", credits: "14–15 (typical)", learn: [], math: "I enjoy them", time: "5–10" }));
+    expect(getSavedProfile()).toEqual(expect.objectContaining({ priorCredits: "None", genedDone: [], avoid: [], language: "No language classes", honors: "No" }));
+  });
+});
+
 describe("classes taken", () => {
-  const profile = { year: "Junior", school: "Luddy School of Informatics, Computing, and Engineering", major: "Informatics", gradTerm: "Spring 2028", summer: ["Internship"], interests: ["UX & design"], goal: "A full-time job", credits: "14–15 (typical)", learn: ["Hands-on projects"], math: "I enjoy them", time: "5–10", taken: [], takenOther: [] };
+  const profile = { year: "Junior", school: "Luddy School of Informatics, Computing, and Engineering", major: "Informatics", gradTerm: "Spring 2028", summer: ["Internship"], interests: ["UX & design"], goal: "A full-time job", credits: "14–15 (typical)", learn: ["Hands-on projects"], priorCredits: "None", genedDone: [], language: "Spanish", avoid: [], honors: "No", time: "5–10", taken: [], takenOther: [] };
 
   it("keeps unknown pasted codes as notes and explains empty pastes", () => {
     const onDone = vi.fn();

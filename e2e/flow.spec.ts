@@ -27,6 +27,10 @@ test("quiz, classes taken, build, chat change, saved roadmap", async ({ page }) 
   await page.getByRole("option", { name: /^Business/ }).first().click();
   await page.getByRole("button", { name: "Next" }).click();
   await page.getByRole("button", { name: "Spring 2029" }).click();
+  await page.getByRole("button", { name: "1–9" }).click();
+  await page.getByRole("button", { name: "English Composition" }).click();
+  await shot(page, "1-quiz-gened");
+  await page.getByRole("button", { name: "Next" }).click();
   for (const o of ["UX & design", "Data & analytics"]) await page.getByRole("button", { name: o }).click();
   await shot(page, "1-quiz-interests");
   await page.getByRole("button", { name: "Next" }).click();
@@ -34,10 +38,15 @@ test("quiz, classes taken, build, chat change, saved roadmap", async ({ page }) 
   await page.getByRole("button", { name: "14–15 (typical)" }).click();
   await page.getByRole("button", { name: "Internship or job" }).click();
   await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: "Spanish" }).click();
   await page.getByRole("button", { name: "Hands-on projects" }).click();
   await page.getByRole("button", { name: "Next" }).click();
-  await page.getByRole("button", { name: "Fine in small doses" }).click();
+  await page.getByRole("button", { name: "Heavy math" }).click();
+  await shot(page, "1-quiz-avoid");
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: "No", exact: true }).click();
   await page.getByRole("button", { name: "5–10" }).click();
+  await page.getByRole("textbox", { name: "What job would you love five years from now?" }).fill("UX researcher at a health-tech company");
   await page.getByRole("button", { name: "Continue" }).click();
 
   await page.getByRole("combobox").fill("intro to informatics");

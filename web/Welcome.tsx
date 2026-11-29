@@ -2,7 +2,7 @@ import { catalog } from "../shared/catalog.ts";
 import { programs } from "../shared/programs.ts";
 
 const STEPS = [
-  ["Tell us about you", "Twelve quick questions: your major, when you graduate, what you're aiming for."],
+  ["Tell us about you", "Sixteen quick questions: your major, credit you bring, GenEds done, and what you're aiming for."],
   ["Add classes you've taken", "So CrimsonPath never suggests them again and picks the right next level."],
   ["Paste your counselor's notes", "Or describe your interests. You get a semester-by-semester plan you can ask questions about."],
 ] as const;

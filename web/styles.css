@@ -218,7 +218,7 @@ input:focus, textarea:focus { border-color: var(--crimson); outline: none; box-s
 .primary.big { padding: 14px 40px; font-size: 18px; }
 
 /* Quiz with a question list on wide screens. */
-.quiz { max-width: 1160px; margin: 0 auto; padding: 0 20px; display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 40px; }
+.quiz { max-width: 1160px; margin: 0 auto; padding: 0 20px 56px; display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 40px; }
 .quiz .intake { padding-left: 0; padding-right: 0; margin: 0; }
 .qlist { padding-top: 40px; }
 .qlist ol { list-style: none; margin: 0; padding: 0; position: sticky; top: 24px; border-left: 2px solid var(--line); }

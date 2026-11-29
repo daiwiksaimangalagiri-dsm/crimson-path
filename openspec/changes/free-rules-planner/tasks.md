@@ -19,3 +19,7 @@
 
 - [x] 4.1 Add the Course map view (pick, grow, dismiss, more like my picks, make a roadmap from picks), saved with the roadmap. Verify `shared/rules.test.ts`, `web/roadmap.test.tsx`, `npm run e2e` and screenshots at 375px and 1280px
 - [x] 4.2 Rework the map as a focused card tree with titles, a breadcrumb path, +N counts and a phone outline (requested 2026-11-28). Verify tests, `npm run e2e` and screenshots at 375px and 1280px
+
+## 5. Better quiz (requested 2026-11-28)
+
+- [x] 5.1 Replace the math question and expand the quiz to 16 questions (prior credit, finished GenEds, language, keep to a minimum, honors, specific goals, dream job), and use every answer in the rules and the Claude prompt. Verify tests, `npm run e2e` and quiz screenshots at 375px and 1280px

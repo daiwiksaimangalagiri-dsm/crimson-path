@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { catalog, firstNum, norm, parseCodes, suggestCourses } from "../shared/catalog.ts";
+import { catalog, firstNum, GENED_AREAS, norm, parseCodes, suggestCourses } from "../shared/catalog.ts";
 import { ProfileSchema, type Profile } from "../shared/schemas.ts";
 
 import { gradTerms, NOT_SURE, programs, schools, suggestPrograms } from "../shared/programs.ts";
 
-type SingleId = "year" | "school" | "gradTerm" | "goal" | "credits" | "math" | "time";
-type MultiId = "interests" | "learn" | "summer";
+type SingleId = "year" | "school" | "gradTerm" | "priorCredits" | "goal" | "credits" | "language" | "honors" | "time";
+type MultiId = "genedDone" | "interests" | "learn" | "summer" | "avoid";
 type Question = { short: string; title: string; hint?: string } & (
   | { kind: "single"; id: SingleId; options: string[] }
-  | { kind: "multi"; id: MultiId; options: string[]; max: number }
+  | { kind: "multi"; id: MultiId; options: string[]; max: number; none?: string }
   | { kind: "programs"; id: "major" }
   | { kind: "long"; id: "extra" }
 );
@@ -17,33 +17,49 @@ type Question = { short: string; title: string; hint?: string } & (
 const ICONS: Record<string, string> = {
   "Tech & software": "💻", "UX & design": "✏️", "Data & analytics": "📊", "Business & finance": "💼", "Marketing & media": "📣",
   "Health & science": "🧬", "Education & social impact": "🌱", "Law & policy": "⚖️", "Arts & performance": "🎭", "Not sure yet": "🧭",
-  "A full-time job": "💼", "Grad or professional school": "🎓", "Starting my own thing": "🚀",
+  "A full-time job": "💼", "Med, dental or health school": "🩺", "Law school": "⚖️", "Grad school (master's or PhD)": "🎓", "Starting my own business": "🚀",
+  "Heavy math": "➗", "Lots of coding": "⌨️", "Writing-heavy classes": "📝", "Lab sciences": "🧪", "Public speaking": "🎤", "Nothing in particular": "👍",
   "Take summer classes": "📚", "Internship or job": "🏢", "Study abroad": "✈️", "Taking a break": "🌤️",
   "Hands-on projects": "🛠️", "Lectures & reading": "📖", "Discussion & writing": "💬", "Labs & research": "🔬",
 };
 
+export const NO_GENED = "None yet";
+export const NO_AVOID = "Nothing in particular";
+
+// Every question changes the plan; shared/rules.ts says how.
 export const QUIZ: Question[] = [
   { id: "year", kind: "single", short: "Year", title: "What year are you?", options: ["Freshman", "Sophomore", "Junior", "Senior"] },
   { id: "school", kind: "single", short: "School", title: "Which IU school is your major in?", hint: "This narrows the list of majors on the next question.", options: [...schools, NOT_SURE] },
   { id: "major", kind: "programs", short: "Major", title: "What's your major?", hint: "Start typing to search IU Bloomington's majors. Add a minor too if you have one." },
   { id: "gradTerm", kind: "single", short: "Graduation", title: "When do you expect to graduate?", hint: "CrimsonPath plans up to this term.", options: gradTerms(new Date()) },
+  { id: "priorCredits", kind: "single", short: "Credit you bring", title: "How many credits do you have from AP, IB, dual credit or another college?",
+    hint: "These count toward the 120 you need, so your plan doesn't overshoot. Your IU transcript has the exact number.", options: ["None", "1–9", "10–19", "20–29", "30 or more"] },
+  { id: "genedDone", kind: "multi", max: 8, none: NO_GENED, short: "GenEd done", title: "Which GenEd areas have you already finished?",
+    hint: "Count AP and transfer credit too. CrimsonPath won't plan classes for these areas.", options: [...GENED_AREAS, NO_GENED] },
   { id: "interests", kind: "multi", max: 3, short: "Interests", title: "Which career areas interest you?", hint: "Pick up to 3.",
     options: ["Tech & software", "UX & design", "Data & analytics", "Business & finance", "Marketing & media", "Health & science", "Education & social impact", "Law & policy", "Arts & performance", "Not sure yet"] },
-  { id: "goal", kind: "single", short: "Goal", title: "After graduation, what are you aiming for?", options: ["A full-time job", "Grad or professional school", "Starting my own thing", "Not sure yet"] },
+  { id: "goal", kind: "single", short: "Goal", title: "After graduation, what are you aiming for?", hint: "Med, law and grad school plans get classes those applications look for.",
+    options: ["A full-time job", "Med, dental or health school", "Law school", "Grad school (master's or PhD)", "Starting my own business", "Not sure yet"] },
   { id: "credits", kind: "single", short: "Load", title: "How many credit hours per semester feels right?", options: ["12–13 (lighter)", "14–15 (typical)", "16–17 (heavier)", "18+ (max)"] },
   { id: "summer", kind: "multi", max: 2, short: "Summers", title: "What do you want to do in the summers?", hint: "Pick up to 2. Summer terms only get classes if you pick summer classes.",
     options: ["Take summer classes", "Internship or job", "Study abroad", "Taking a break"] },
+  { id: "language", kind: "single", short: "Language", title: "Do you want to take a language?", hint: "Your World Languages GenEd uses this. Pick the one you'd study.",
+    options: ["Spanish", "French", "German", "Chinese", "Japanese", "Another language", "No language classes"] },
   { id: "learn", kind: "multi", max: 2, short: "Learning", title: "How do you learn best?", hint: "Pick up to 2.", options: ["Hands-on projects", "Lectures & reading", "Discussion & writing", "Labs & research"] },
-  { id: "math", kind: "single", short: "Math", title: "How do you feel about math and coding?", options: ["I'd rather avoid them", "Fine in small doses", "I enjoy them"] },
-  { id: "time", kind: "single", short: "Time", title: "Hours per week for clubs, a job, or other commitments?", options: ["Under 5", "5–10", "10–20", "20+"] },
-  { id: "extra", kind: "long", short: "Anything else", title: "Anything else CrimsonPath should know?", hint: "Optional. For example: you work part-time, plan to study abroad, have AP credit, or want to graduate early." },
+  { id: "avoid", kind: "multi", max: 3, none: NO_AVOID, short: "Keep to a minimum", title: "What would you rather keep to a minimum?",
+    hint: "Pick up to 3. CrimsonPath skips these in suggestions, except where a GenEd area you still need calls for them.",
+    options: ["Heavy math", "Lots of coding", "Writing-heavy classes", "Lab sciences", "Public speaking", NO_AVOID] },
+  { id: "honors", kind: "single", short: "Honors", title: "Are you in the Hutton Honors College?", hint: "Honors students get honors sections in their suggestions.", options: ["Yes", "No"] },
+  { id: "time", kind: "single", short: "Time", title: "Hours per week for clubs, a job, or other commitments?", hint: "At 20 or more, CrimsonPath plans 3 fewer credits a semester.", options: ["Under 5", "5–10", "10–20", "20+"] },
+  { id: "extra", kind: "long", short: "Dream job", title: "What job would you love five years from now?",
+    hint: "Optional, and the more specific the better: \"sports data analyst for an NBA team\" finds better classes than \"sports\". Add anything else CrimsonPath should know." },
 ];
 
 type Draft = Record<SingleId | "major" | "minor" | "extra", string> & Record<MultiId, string[]>;
 const toDraft = (p: Profile | null): Draft => ({
-  year: p?.year ?? "", school: p?.school ?? "", gradTerm: p?.gradTerm ?? "", goal: p?.goal ?? "", credits: p?.credits ?? "",
-  math: p?.math ?? "", time: p?.time ?? "", major: p?.major ?? "", minor: p?.minor ?? "", extra: p?.extra ?? "",
-  interests: p?.interests ?? [], learn: p?.learn ?? [], summer: p?.summer ?? [],
+  year: p?.year ?? "", school: p?.school ?? "", gradTerm: p?.gradTerm ?? "", priorCredits: p?.priorCredits ?? "", goal: p?.goal ?? "", credits: p?.credits ?? "",
+  language: p?.language ?? "", honors: p?.honors ?? "", time: p?.time ?? "", major: p?.major ?? "", minor: p?.minor ?? "", extra: p?.extra ?? "",
+  genedDone: p?.genedDone ?? [], interests: p?.interests ?? [], learn: p?.learn ?? [], summer: p?.summer ?? [], avoid: p?.avoid ?? [],
 });
 
 function answerOf(q: Question, d: Draft): string {
@@ -110,7 +126,7 @@ export function Quiz({ initial, onDone }: { initial: Profile | null; onDone: (p:
     setErr("");
     if (i < QUIZ.length - 1) return setI(i + 1);
     onDone(ProfileSchema.parse({
-      ...draft, major: draft.major.trim(), minor: draft.minor.trim() || undefined, extra: draft.extra.trim() || undefined,
+      ...draft, genedDone: draft.genedDone.filter((x) => x !== NO_GENED), avoid: draft.avoid.filter((x) => x !== NO_AVOID), major: draft.major.trim(), minor: draft.minor.trim() || undefined, extra: draft.extra.trim() || undefined,
       taken: initial?.taken ?? [], takenOther: initial?.takenOther ?? [],
     }));
   };
@@ -157,10 +173,11 @@ export function Quiz({ initial, onDone }: { initial: Profile | null; onDone: (p:
                       next(nd);
                       return;
                     }
-                    const cur = d[q.id];
-                    if (!on && cur.length >= q.max) return setErr(`Pick up to ${q.max}.`);
+                    // "None yet" and "Nothing in particular" can't be combined with other answers.
+                    const cur = d[q.id].filter((x) => o === q.none || x !== q.none);
+                    if (!on && o !== q.none && cur.length >= q.max) return setErr(`Pick up to ${q.max}.`);
                     setErr("");
-                    setD({ ...d, [q.id]: on ? cur.filter((x) => x !== o) : [...cur, o] });
+                    setD({ ...d, [q.id]: on ? cur.filter((x) => x !== o) : o === q.none ? [o] : [...cur, o] });
                   }}>
                     <span className="box" aria-hidden="true" />
                     {ICONS[o] && <span className="icon" aria-hidden="true">{ICONS[o]}</span>}
@@ -180,7 +197,7 @@ export function Quiz({ initial, onDone }: { initial: Profile | null; onDone: (p:
             </div>
           )}
           {q.kind === "long" && (
-            <textarea aria-label={q.title} rows={4} placeholder="Optional" value={d.extra} onChange={(e) => setD({ ...d, extra: e.target.value })} />
+            <textarea aria-label={q.title} rows={4} placeholder="e.g. UX researcher at a health-tech company. I work 15 hours a week." value={d.extra} onChange={(e) => setD({ ...d, extra: e.target.value })} />
           )}
         </div>
 

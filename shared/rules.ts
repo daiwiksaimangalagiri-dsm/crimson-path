@@ -58,7 +58,7 @@ export const creditsEarned = (p: Profile, cat: Catalog = defaultCatalog): number
   p.taken.reduce((a, code) => a + firstNum(cat.byCode.get(norm(code))?.[0]?.credits ?? ""), 0) + (PRIOR[p.priorCredits] ?? 0);
 
 // GenEd areas the plan doesn't need to fill: finished ones, taken ones, and World Languages when the student skips languages.
-export const genedCovered = (p: Profile, cat: Catalog = defaultCatalog): Set<string> => new Set([
+const genedCovered = (p: Profile, cat: Catalog = defaultCatalog): Set<string> => new Set([
   ...p.genedDone,
   ...p.taken.flatMap((code) => genedOf(cat.byCode.get(norm(code))?.[0] ?? { attributes: "" })),
   ...(p.language === "No language classes" ? ["World Languages"] : []),
@@ -262,7 +262,7 @@ export function moveClass(plan: Plan, code: string, term: string): Plan | null {
   return sortTerms({ ...plan, semesters });
 }
 
-export const HELP = "I can change your plan with requests like \"add a photography class\", \"move STAT-S 300 to Fall 2027\", \"drop CSCI-C 200\", \"make spring lighter\", \"swap in an easier class\", or answer \"why these classes?\", \"how many credits?\", \"which GenEd areas are left?\" and \"can I graduate early?\"";
+const HELP = "I can change your plan with requests like \"add a photography class\", \"move STAT-S 300 to Fall 2027\", \"drop CSCI-C 200\", \"make spring lighter\", \"swap in an easier class\", or answer \"why these classes?\", \"how many credits?\", \"which GenEd areas are left?\" and \"can I graduate early?\"";
 
 export async function replyToChat(r: ChatRequest, rank: Ranker, now: Date, cat: Catalog = defaultCatalog): Promise<ChatResponse> {
   const { message: m, plan, profile: p } = r;

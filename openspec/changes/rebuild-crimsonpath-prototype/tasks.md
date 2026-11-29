@@ -49,4 +49,5 @@ Each group is a milestone. When a group is done and `npm run check` passes, comm
 ## 7. Wrap up
 
 - [ ] 7.1 Add one Playwright test for the full flow with Claude stubbed (quiz, classes taken, build, chat change, PDF). Verify `npm run e2e` passes
-- [ ] 7.2 Fill in the CLAUDE.md TODOs (check commands, folder map). Verify `openspec validate rebuild-crimsonpath-prototype --strict` passes
+  - Status 2026-11-28: `e2e/flow.spec.ts` covers the whole free-planner flow; the PDF step is still untested (print is manual), so this stays open
+- [x] 7.2 Fill in the CLAUDE.md TODOs (check commands, folder map). Verify `openspec validate rebuild-crimsonpath-prototype --strict` passes

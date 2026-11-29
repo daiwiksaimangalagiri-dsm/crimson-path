@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 // Light by default; dark only when the student picks it. The choice is a per-browser convenience.
-export type Theme = "light" | "dark";
+type Theme = "light" | "dark";
 const KEY = "crimsonpath_theme";
 
 export function readTheme(): Theme {

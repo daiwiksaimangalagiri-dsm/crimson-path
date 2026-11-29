@@ -1,5 +1,5 @@
 // The CrimsonPath mark: a winding path from where you start (dot) to graduation (flag).
-export const LOGO_PATH = "M5.5 19C9.5 19 13.5 18 13.5 15S8 12.5 8 10.2 12.5 8.6 16.5 8.6";
+const LOGO_PATH = "M5.5 19C9.5 19 13.5 18 13.5 15S8 12.5 8 10.2 12.5 8.6 16.5 8.6";
 
 export function Logo({ size = 24 }: { size?: number }) {
   return (

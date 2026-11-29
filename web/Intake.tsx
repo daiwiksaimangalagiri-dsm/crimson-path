@@ -14,8 +14,8 @@ type Question = { short: string; title: string; hint?: string } & (
 );
 
 
-export const NO_GENED = "None yet";
-export const NO_AVOID = "Nothing in particular";
+const NO_GENED = "None yet";
+const NO_AVOID = "Nothing in particular";
 
 // Every question changes the plan; shared/rules.ts says how.
 export const QUIZ: Question[] = [

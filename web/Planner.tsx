@@ -38,7 +38,7 @@ const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: 
 const course = (code: string) => catalog.byCode.get(norm(code))?.[0];
 const creditsIn = (items: { credits: string }[]) => items.reduce((a, i) => a + firstNum(i.credits), 0);
 // "World Cultures" -> "world-cultures": the hook for each GenEd area's color in styles.css.
-export const areaKey = (area: string): string => area.toLowerCase().replace(/&/g, "").replace(/\s+/g, "-");
+const areaKey = (area: string): string => area.toLowerCase().replace(/&/g, "").replace(/\s+/g, "-");
 const targetOf = (p: Profile) => Number(p.credits.match(/\d+/g)?.at(-1) ?? 15);
 
 // Animates a state change with the View Transitions API where the browser has it.

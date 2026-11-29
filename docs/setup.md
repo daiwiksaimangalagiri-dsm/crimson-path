@@ -2,7 +2,10 @@
 
 How to get Crimson Path running on a new machine. Every tool, install and secret the project uses is listed here. Update this file in the same commit as any install or configuration change.
 
-Status (2026-11-25): the prototype is being built. The plan is in `openspec/changes/rebuild-crimsonpath-prototype/`.
+Status (2026-11-28): the prototype is live at https://daiwiksaimangalagiri-dsm.github.io/crimson-path/ (start from the beginning with `?start`). It runs free in the browser with no API key. The plans are in `openspec/changes/rebuild-crimsonpath-prototype/` and `openspec/changes/free-rules-planner/`.
+
+**What's built:** welcome screen with an optional name, 16-question quiz with editable answers, classes taken, roadmap builder (counselor notes or interests), Semesters, Course map and Progress views, the assistant chat, class details, saved roadmaps with rename and delete, ⌘K command menu, light and dark themes, print or save as PDF.
+**Not built yet:** clubs, events and internships data (rebuild tasks 5.x), Save to Google Drive (6.2), and a live Claude run with a real key (3.2).
 
 ## 1. Prerequisites
 
@@ -31,7 +34,7 @@ The repo is public. Secrets go in `.env`, which git ignores. Never commit it.
 
 | Variable | Needed for | Where to get it |
 |---|---|---|
-| `ANTHROPIC_API_KEY` | Building roadmaps and chat (each call is billed) | https://console.anthropic.com → API keys |
+| `ANTHROPIC_API_KEY` | Optional. Only for the Claude planner (each call is billed); the default free planner needs no key | https://console.anthropic.com → API keys |
 | `VITE_PLANNER` | Optional. Set to `claude` to build with Claude instead of the free planner (needs `ANTHROPIC_API_KEY` and `npm run dev`) | Leave unset for the free planner, which needs no key |
 | `VITE_GOOGLE_CLIENT_ID` | Optional. Shows "Save to Google Drive" | Google Cloud setup, section 6 |
 
@@ -41,13 +44,13 @@ The repo is public. Secrets go in `.env`, which git ignores. Never commit it.
 
 ```bash
 npm ci                  # installs the exact versions in package-lock.json
-cp .env.example .env    # then fill in ANTHROPIC_API_KEY
-npm run dev             # app on http://localhost:5173; API server on PORT (default 8787)
-npm run check           # strict type check + unit tests; must pass before any commit
-npm run e2e             # browser test of the full flow in Google Chrome, Claude stubbed
+npm run dev             # app on http://localhost:5173 (free planner); also starts the optional Claude server on PORT (default 8787)
+npm run check           # strict type check + unit tests (52); must pass before any commit
+npm run e2e             # one browser walk through the whole app in Google Chrome (about 35s)
+npm run build           # static site in dist/ (GitHub Pages builds with BASE_PATH=/crimson-path/)
 ```
 
-`npm run e2e` starts Vite by itself and saves screenshots (375px and 1280px, light and dark) to `e2e/.results/`, which git ignores. Look at them after any UI change.
+`npm run e2e` starts Vite by itself and saves screenshots (375px and 1280px, light and dark) to `e2e/.results/`, which git ignores. Look at them after any UI change. It blocks huggingface.co so it runs offline on keyword matching; check the real matcher by hand on the live site.
 
 Packages (exact versions, pinned in `package-lock.json`):
 
@@ -74,7 +77,7 @@ The server runs TypeScript directly with Node 24, so it needs no build step. Imp
 
 ## 6. Google Drive export (optional)
 
-Filled in by task 6.3. Outline: create a Google Cloud project, enable the Drive API, configure the OAuth consent screen (External, testing), create a Web client ID with origin `http://localhost:5173`, and put it in `.env` as `VITE_GOOGLE_CLIENT_ID`.
+Not built yet (rebuild task 6.2); Print or save as PDF covers export for now. Outline for whoever builds it: create a Google Cloud project, enable the Drive API, configure the OAuth consent screen (External, testing), create a Web client ID with origin `http://localhost:5173`, and put it in `.env` as `VITE_GOOGLE_CLIENT_ID`.
 
 ## 7. Data sources
 
@@ -84,9 +87,7 @@ Filled in by task 6.3. Outline: create a Google Cloud project, enable the Drive 
 | `shared/data/programs.json` | IU Bloomington majors (IU's public degree API) and minors (College of Arts and Sciences bulletin, including minors from other schools) | `node scripts/collect/programs.ts` (no login; fails loudly if the sources change) |
 | `shared/data/terms.json` | Known term dates (Spring 2027 only so far) | Edit by hand from the Registrar's academic calendar |
 | `web/public/course-vectors.bin`, `shared/data/program-depts.json` | Meaning vectors for every course, and each major's and minor's two closest departments | `node scripts/collect/vectors.ts` after any change to `courses.json` (downloads the ~25MB model once; about 30 seconds) |
-| `shared/data/clubs.json` | beINvolved public listings | `scripts/collect/clubs.ts` (task 5.1) |
-| `shared/data/events.json` | IU public event listings | `scripts/collect/events.ts` (task 5.2) |
-| `shared/data/internships.json` | A signed-in teammate's Handshake export | `scripts/collect/import-handshake.ts` (task 5.3) |
+| Clubs, events, internships | Planned: beINvolved, IU events, Handshake exports | Not collected yet (rebuild tasks 5.1–5.3); the app sends these to Ask your advisor |
 
 ## 7b. Free planner and public site
 
@@ -97,9 +98,20 @@ The app builds roadmaps with the free rules planner (`shared/rules.ts`) by defau
 - One-time setup, done by the repo owner: GitHub → Settings → Pages → Source: GitHub Actions. Or run `gh api -X POST repos/daiwiksaimangalagiri-dsm/crimson-path/pages -f build_type=workflow`.
 - The first build on a visitor's browser downloads the matching model from huggingface.co. If that fails, the planner falls back to keyword matching and logs `matcher_fallback` in the browser console.
 
+## 7c. A tour of the app, for demos
+
+1. Open `/?start`, type a name, and answer the quiz (number keys pick answers, Enter moves on).
+2. Add a class you've taken, then choose Try sample notes and Build my roadmap.
+3. Semesters: pick a semester tab, select a class to open its details, move it with the Semester field.
+4. Assistant (left sidebar): try "Make it lighter" or "add a photography class in fall 2027".
+5. Course map: pick a class to grow related ones, follow the breadcrumb back, then Make my picks a roadmap.
+6. Progress: credits, GenEd areas, advisor questions. Press ⌘K for anything else, and the moon icon for dark mode.
+
+Everything a student enters stays in their browser's localStorage (`crimsonpath_profile_v4`, `crimsonpath_roadmaps_v1`, `crimsonpath_theme`, `crimsonpath_sidebar`). Nothing is sent to a server unless `VITE_PLANNER=claude`.
+
 ## 8. Troubleshooting
 
-- A new roadmap looks generic, or the console shows `matcher_fallback`: the model couldn't load (offline, or huggingface.co blocked). Check the network. If it says the vector file doesn't match the catalog, rerun `node scripts/collect/vectors.ts`.
-
+- A new roadmap looks generic, or the console shows `matcher_fallback`: the model couldn't load (offline, or huggingface.co blocked). The next build retries. If it says the vector file doesn't match the catalog, rerun `node scripts/collect/vectors.ts`.
+- The site opens on an old roadmap instead of the welcome screen: that browser has saved answers. Use `?start`, a private window, or Your profile → Start over.
 - Blank page and 404s for `/api.ts` in the browser: the Vite proxy must match `/api/`, not `/api`, or it forwards the frontend's own `api.ts` to the server.
-- Roadmap says the server has no Claude API key: add `ANTHROPIC_API_KEY` to `.env` and restart `npm run dev`.
+- With `VITE_PLANNER=claude`, a roadmap says the server has no Claude API key: add `ANTHROPIC_API_KEY` to `.env` and restart `npm run dev`.

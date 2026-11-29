@@ -1,8 +1,8 @@
 # CLAUDE.md
 
-crimson-path: CrimsonPath, a career roadmap prototype for IU Bloomington students. It turns a quiz, classes taken, and counselor notes or interests into a checked semester-by-semester plan using the Claude API. It's a prototype: build the smallest thing that meets the spec.
+crimson-path: CrimsonPath, a career roadmap prototype for IU Bloomington students. It turns a quiz, classes taken, and counselor notes or interests into a checked semester-by-semester plan. By default a free rules planner runs in the browser (no API key); the Claude planner is optional and local only. Live at https://daiwiksaimangalagiri-dsm.github.io/crimson-path/. It's a prototype: build the smallest thing that meets the spec.
 
-- Planned in `openspec/changes/rebuild-crimsonpath-prototype/`: `web/` (Vite + React 19 + TS, UI), `server/` (Node 24 `http`, runs `.ts` directly, calls Claude), `shared/` (zod schemas, catalog and plan rules, data files). `shared/` is the single source of truth for types and contracts.
+- Specs in `openspec/changes/rebuild-crimsonpath-prototype/` and `openspec/changes/free-rules-planner/`. `web/` (Vite + React 19 + TS, UI and app shell), `server/` (Node 24 `http`, runs `.ts` directly, optional Claude planner), `shared/` (zod schemas, catalog, free planner rules, plan checks, data files). `shared/` is the single source of truth for types and contracts.
 - `.research/`: the original claude.ai app, course data and chat log. Local only, gitignored, read-only reference.
 - `docs/setup.md`: the handoff guide. Every tool, install, secret and data source.
 - `.claude/agents/lead.md`: lead persona. `claude --agent lead` runs a change's tasks and pushes each milestone.

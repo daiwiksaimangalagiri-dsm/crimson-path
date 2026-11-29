@@ -6,7 +6,7 @@ import type { CourseMap as Map_, MapNode, Plan, Profile, SavedRoadmap } from "..
 import { Icon } from "./icons.tsx";
 import { getRanker } from "./semantic.ts";
 
-export const BRANCHES = { counselor: "Counselor's picks", suggested: "Suggested for you" } as const;
+const BRANCHES = { counselor: "Counselor's picks", suggested: "Suggested for you" } as const;
 const MAX_DEPTH = 5; // branch is 1, the plan's classes are 2
 const GROW = 3;
 const MAX_NODES = 120;
@@ -15,7 +15,7 @@ const SEEDS = 10;
 const course = (code: string) => catalog.byCode.get(norm(code))?.[0];
 
 // The first map: the plan's counselor picks and up to 10 suggestions, none picked yet.
-export function seedMap(plan: Plan): Map_ {
+function seedMap(plan: Plan): Map_ {
   const all = plan.semesters.flatMap((t) => t.items);
   return {
     nodes: [

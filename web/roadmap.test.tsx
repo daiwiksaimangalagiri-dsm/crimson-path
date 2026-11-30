@@ -60,6 +60,19 @@ describe("roadmap", () => {
     expect(reveal?.open).toBe(true);
   });
 
+  it("collapses pasted interests under Progress too", async () => {
+    mount();
+    fireEvent.click(screen.getByRole("tab", { name: /My interests/ }));
+    click("Try a sample");
+    click(/^Build my roadmap/);
+    await screen.findByRole("textbox", { name: "Roadmap name" });
+    click(/^Progress/);
+    const section = screen.getByRole("region", { name: "What you're interested in" });
+    expect(section.textContent).toMatch(/From \w{3} \d+/);
+    expect(section.querySelector("details")?.open).toBe(false);
+    expect(screen.getByText(/^Show \d+ points?$/)).toBeTruthy();
+  });
+
   it("answers in the assistant and keeps the change", async () => {
     await build();
     click("Why these classes?");

@@ -600,12 +600,10 @@ function ProgressView({ built, profile }: { built: Built; profile: Profile }) {
     },
     {
       id: "notes", title: mode === "interests" ? "What you're interested in" : "What your counselor suggested", icon: "notes",
-      meta: mode === "notes" ? `From ${day(built.builtAt ?? built.savedAt)}` : plan.suggestions.length ? `${plan.suggestions.length} ${plan.suggestions.length === 1 ? "point" : "points"}` : "None",
-      body: !plan.suggestions.length
-        ? <p className="empty-line">No suggestions were picked out of the text this roadmap was built from.</p>
-        : mode === "notes"
-          ? <details className="reveal"><summary>Show {plan.suggestions.length} {plan.suggestions.length === 1 ? "suggestion" : "suggestions"}</summary>{suggestionList}</details>
-          : suggestionList,
+      meta: `From ${day(built.builtAt ?? built.savedAt)}`,
+      body: plan.suggestions.length
+        ? <details className="reveal"><summary>Show {plan.suggestions.length} {mode === "notes" ? "suggestion" : "point"}{plan.suggestions.length === 1 ? "" : "s"}</summary>{suggestionList}</details>
+        : <p className="empty-line">No suggestions were picked out of the text this roadmap was built from.</p>,
     },
   ];
 

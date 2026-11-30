@@ -48,6 +48,9 @@ The lead asked for a more vibrant red and blue, a white background, and dark mod
 ### Decision: A path for a logo, and renaming in plain sight
 The block "I" stood in for a brand mark; the lead asked for something more engaging, like a curvy path. The mark is an "I" for Indiana with straight top and bottom bars and a squiggly stem of tight waves, on the crimson tile (the lead asked for a plain I with the straight line made curvy and fun; wide S-curves read as S or Σ, so the stem stays vertical overall and wiggles) (one shared `web/Logo.tsx` plus the same SVG as the favicon). It draws itself once on load, then stays still. Roadmap names were already editable but nothing said so, so the title got a Rename button, the switcher a Rename action per roadmap, and ⌘K a Rename command; blank names fall back to "Untitled roadmap".
 
+### Decision: Counselor suggestions collapse, dated by build
+The lead asked for the counselor's suggestions on Progress to start collapsed, with a date and a way to reveal them. The notes themselves carry no date, and `savedAt` changes on every edit, so a saved roadmap gets an optional `builtAt` set once when it's built; roadmaps saved before this fall back to `savedAt`. The collapse is a native `<details>`, so it needs no state and works from the keyboard. Suggestions from interests stay open (the lead's choice).
+
 ## Risks / Trade-offs
 
 - [Model download blocked or slow] → keyword matching takes over, logged as `matcher_fallback`.

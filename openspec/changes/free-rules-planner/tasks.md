@@ -34,3 +34,4 @@
 - [x] 6.7 Vibrant crimson and blue, white by default, light/dark toggle remembered per browser (requested 2026-11-28). Verify tests, `npm run e2e` and screenshots in both themes
 - [x] 6.8 Benefit-focused Why it helps, winding-path logo and favicon, rename from title, switcher and ⌘K (requested 2026-11-28). Verify tests, `npm run e2e` and header screenshots
 - [x] 6.9 Final cleanup (2026-11-28): private web helpers, current setup guide and CLAUDE.md, clean install with 0 vulnerabilities, live run with no console errors; fixed GenEd areas left uncovered and taken counselor classes using up room. Verify all checks, `npm run e2e`, build and spec
+- [x] 6.10 Collapse the counselor's suggestions on Progress behind Show, dated with the roadmap's build date (requested 2026-11-30). Verify tests, `npm run e2e` and section screenshots

@@ -556,6 +556,7 @@ function ProgressView({ built, profile }: { built: Built; profile: Profile }) {
     { label: "Next deadline", value: nd ? `${nd.days}` : "–", sub: nd ? `days, ${nd.label}` : "none dated yet", icon: "alert", tone: "amber" },
   ];
 
+  const suggestionList = <ul className="list plain">{plan.suggestions.map((s) => <li key={s}><Icon name="notes" /><span>{s}</span></li>)}</ul>;
   const sections: ProgressSection[] = [
     {
       id: "credits", title: "Credits by semester", icon: "calendar", wide: true,
@@ -599,10 +600,12 @@ function ProgressView({ built, profile }: { built: Built; profile: Profile }) {
     },
     {
       id: "notes", title: mode === "interests" ? "What you're interested in" : "What your counselor suggested", icon: "notes",
-      meta: plan.suggestions.length ? `${plan.suggestions.length} ${plan.suggestions.length === 1 ? "point" : "points"}` : "None",
-      body: plan.suggestions.length
-        ? <ul className="list plain">{plan.suggestions.map((s) => <li key={s}><Icon name="notes" /><span>{s}</span></li>)}</ul>
-        : <p className="empty-line">No suggestions were picked out of the text this roadmap was built from.</p>,
+      meta: mode === "notes" ? `From ${day(built.builtAt ?? built.savedAt)}` : plan.suggestions.length ? `${plan.suggestions.length} ${plan.suggestions.length === 1 ? "point" : "points"}` : "None",
+      body: !plan.suggestions.length
+        ? <p className="empty-line">No suggestions were picked out of the text this roadmap was built from.</p>
+        : mode === "notes"
+          ? <details className="reveal"><summary>Show {plan.suggestions.length} {plan.suggestions.length === 1 ? "suggestion" : "suggestions"}</summary>{suggestionList}</details>
+          : suggestionList,
     },
   ];
 
@@ -710,7 +713,7 @@ function Composer({ profile, onBuilt, title, onCancel }: { profile: Profile; onB
     try {
       const r = await createRoadmap({ mode, text, profile });
       const now = new Date().toISOString();
-      onBuilt({ ...r, mode, text, id: crypto.randomUUID(), name: `${profile.major} roadmap, ${day(now)}`, savedAt: now, chat: [] });
+      onBuilt({ ...r, mode, text, id: crypto.randomUUID(), name: `${profile.major} roadmap, ${day(now)}`, savedAt: now, builtAt: now, chat: [] });
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {

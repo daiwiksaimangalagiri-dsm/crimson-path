@@ -48,6 +48,18 @@ describe("roadmap", () => {
     expect(screen.getByText("INFO-H 400")).toBeTruthy(); // not in the catalog, so Ask your advisor
   });
 
+  it("collapses the counselor's suggestions under Progress, dated, until revealed", async () => {
+    await build();
+    click(/^Progress/);
+    const today = new Date().toLocaleDateString("en-US", { month: "short", day: "numeric" });
+    const section = screen.getByRole("region", { name: "What your counselor suggested" });
+    expect(section.textContent).toContain(`From ${today}`);
+    const reveal = section.querySelector("details");
+    expect(reveal?.open).toBe(false);
+    fireEvent.click(screen.getByText(/^Show \d+ suggestions?$/));
+    expect(reveal?.open).toBe(true);
+  });
+
   it("answers in the assistant and keeps the change", async () => {
     await build();
     click("Why these classes?");

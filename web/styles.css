@@ -147,7 +147,9 @@ label, .label { display: grid; gap: 6px; font-weight: 500; font-size: 12.5px; co
 .listbox .muted { font-size: 12px; margin-left: 6px; }
 .title { text-transform: capitalize; }
 .paste { margin: 14px 0; }
-.paste summary { color: var(--accent); font-weight: 500; font-size: 13px; }
+.paste summary, .reveal summary { color: var(--accent); font-weight: 500; font-size: 13px; }
+.reveal summary { cursor: pointer; }
+.reveal[open] summary { margin-bottom: 8px; }
 .paste textarea { margin: 8px 0; }
 .warn { background: var(--warn-bg); color: var(--warn); padding: 8px 10px; border-radius: var(--r); font-size: 12.5px; }
 .count { color: var(--text-2); font-size: 12.5px; margin: 18px 0 8px; }

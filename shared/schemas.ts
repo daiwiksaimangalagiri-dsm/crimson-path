@@ -116,6 +116,7 @@ export const SavedRoadmapSchema = z.object({
   id: z.string(),
   name: z.string().max(80),
   savedAt: z.string(),
+  builtAt: z.string().optional(), // older saves have none; they fall back to savedAt
   mode: ModeSchema,
   text: z.string(),
   detected: z.array(DetectedSchema),

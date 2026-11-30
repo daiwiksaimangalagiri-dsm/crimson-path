@@ -82,6 +82,14 @@ test("quiz, classes taken, build, chat change, saved roadmap", async ({ page }) 
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: "GenEd areas" })).toBeVisible();
   await shot(page, "5-progress");
+  // The counselor's suggestions start collapsed, dated, and open on Show.
+  const notes = page.getByRole("region", { name: "What your counselor suggested" });
+  await expect(notes.getByText(/^Show \d+ suggestions?$/)).toBeVisible();
+  await expect(notes.getByRole("listitem").first()).toBeHidden();
+  await notes.screenshot({ path: "e2e/.results/5-progress-notes-closed.png" });
+  await notes.getByText(/^Show \d+ suggestions?$/).click();
+  await expect(notes.getByRole("listitem").first()).toBeVisible();
+  await notes.screenshot({ path: "e2e/.results/5-progress-notes-open.png" });
 
   // Course map: pick a class, follow it, step back through the breadcrumb, pick another.
   await page.getByRole("button", { name: /^Course map/ }).click();

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { catalog, firstNum, genedOf, level } from "./catalog.ts";
 import { keywordRanker } from "./match.ts";
-import { buildRoadmap, loadOf, planFromPicks, relatedClasses, replyToChat } from "./rules.ts";
+import { buildRoadmap, fitToGrad, loadOf, planFromPicks, relatedClasses, replyToChat } from "./rules.ts";
 import type { Plan, Profile } from "./schemas.ts";
 
 const now = new Date("2026-11-28T12:00:00");
@@ -87,6 +87,50 @@ describe("free planner", () => {
     const lost = await ask("tell me a joke");
     expect(lost.plan).toBeNull();
     expect(lost.reply).toMatch(/didn't catch that/);
+  });
+
+  it("adapts chat to questions, follow-ups and career goals", async () => {
+    const { plan, detected } = await buildRoadmap({ mode: "notes", text: NOTES, profile }, rank, now);
+    const ask = (message: string, history: { role: "user" | "ai"; text: string }[] = []) => replyToChat({ message, profile, mode: "notes", text: NOTES, detected, plan, history }, rank, now);
+
+    expect((await ask("hi")).reply).toMatch(/^Hi!/);
+    expect((await ask("what is STAT-S 303?")).reply).toMatch(/^STAT-S 303 .*: 3 credits/);
+    expect((await ask("what's my hardest semester?")).reply).toMatch(/looks hardest: \d+ credits/);
+    expect((await ask("what should I take first?")).reply).toMatch(/^Start with Spring 2027:/);
+    expect((await ask("is this plan too hard?")).reply).toMatch(/credit target/);
+    expect((await ask("where can I find an internship?")).reply).toMatch(/career services/);
+    expect((await ask("can I add a second major?")).reply).toMatch(/Your answers/);
+
+    const career = await ask("what should I take to become a data analyst?");
+    expect(career.plan).toBeNull();
+    const second = /\n[^\n]+\n([A-Z]+-[A-Z] \d{3})/.exec(career.reply)?.[1];
+    expect(second).toBeTruthy();
+    const added = await ask("add the second one", [{ role: "ai", text: career.reply }]);
+    expect(items(added.plan ?? plan).some((i) => i.code === second)).toBe(true);
+
+    expect(items((await ask("add STAT-S 303 in fall 2027")).plan ?? plan).some((i) => i.code === "STAT-S 303")).toBe(true);
+    const heavier = await ask("make fall 2027 heavier");
+    expect(heavier.plan?.semesters.find((t) => t.term === "Fall 2027")?.items.length).toBeGreaterThan(plan.semesters.find((t) => t.term === "Fall 2027")?.items.length ?? 0);
+  });
+
+  it("keeps every class on or before the graduation term", async () => {
+    const p = { ...profile, gradTerm: "Spring 2028" };
+    const { plan, detected } = await buildRoadmap({ mode: "notes", text: NOTES, profile: p }, rank, now);
+    expect(plan.semesters.map((t) => t.term)).toEqual(["Spring 2027", "Fall 2027", "Spring 2028"]);
+    const ask = (message: string) => replyToChat({ message, profile: p, mode: "notes", text: NOTES, detected, plan, history: [] }, rank, now);
+    for (const m of ["add a photography class in fall 2029", "move CSCI-C 200 to spring 2030"]) {
+      const r = await ask(m);
+      expect(r.plan).toBeNull();
+      expect(r.reply).toMatch(/after you graduate in Spring 2028/);
+    }
+    // A roadmap built for Spring 2029 shrinks to Spring 2028 without losing a class.
+    const long = (await buildRoadmap({ mode: "notes", text: NOTES, profile }, rank, now)).plan;
+    const fit = fitToGrad(long, p);
+    expect(fit.semesters.at(-1)?.term).toBe("Spring 2028");
+    expect(items(fit).length).toBe(items(long).length);
+    const loads = fit.semesters.map((t) => t.items.reduce((n, i) => n + firstNum(i.credits), 0));
+    expect(Math.max(...loads) - Math.min(...loads)).toBeLessThanOrEqual(5); // spread out, not piled into the last semester
+    expect(fitToGrad(fit, p)).toBe(fit);
   });
 
   it("grows related classes and turns picks into a roadmap", async () => {

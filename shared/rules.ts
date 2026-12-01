@@ -260,6 +260,24 @@ const sortTerms = (plan: Plan): Plan => ({ ...plan, semesters: [...plan.semester
 const without = (plan: Plan, code: string): Plan => sortTerms({ ...plan, semesters: plan.semesters.map((t) => ({ ...t, items: t.items.filter((i) => i.code !== code) })) });
 const termOf = (plan: Plan, code: string) => plan.semesters.find((t) => t.items.some((i) => i.code === code));
 
+// True when `term` comes after the student's graduation term.
+const afterGrad = (term: string, p: Profile): boolean => ORDER(p.gradTerm) >= 0 && ORDER(term) > ORDER(p.gradTerm);
+
+// Pulls classes planned after graduation (say the student moved their graduation earlier) into the semesters still
+// allowed, lightest first, so none are lost. Returns the same plan when nothing needs to move.
+export function fitToGrad(plan: Plan, p: Profile): Plan {
+  const late = plan.semesters.filter((t) => afterGrad(t.term, p));
+  if (!late.length) return plan;
+  const kept = plan.semesters.filter((t) => !afterGrad(t.term, p)).map((t) => ({ ...t, items: [...t.items] }));
+  if (!kept.length) kept.push({ term: p.gradTerm, items: [] });
+  for (const item of late.flatMap((t) => t.items)) {
+    const regular = kept.filter((t) => !t.term.startsWith("Summer"));
+    const into = (regular.length ? regular : kept).reduce((a, b) => (creditsOf(b.items) <= creditsOf(a.items) ? b : a));
+    into.items.push({ ...item, deadline: deadlineOf(into.term) });
+  }
+  return sortTerms({ ...plan, semesters: kept });
+}
+
 // Moves a planned class to another semester (creating it if needed), with that semester's deadline.
 export function moveClass(plan: Plan, code: string, term: string): Plan | null {
   const item = plan.semesters.flatMap((t) => t.items).find((i) => i.code === code);
@@ -272,15 +290,43 @@ export function moveClass(plan: Plan, code: string, term: string): Plan | null {
   return sortTerms({ ...plan, semesters });
 }
 
-const HELP = "I can change your plan with requests like \"add a photography class\", \"move STAT-S 300 to Fall 2027\", \"drop CSCI-C 200\", \"make spring lighter\", \"swap in an easier class\", or answer \"why these classes?\", \"how many credits?\", \"which GenEd areas are left?\" and \"can I graduate early?\"";
+const HELP = "I can change your plan with requests like \"add a photography class\", \"add STAT-S 303\", \"move STAT-S 300 to Fall 2027\", \"drop CSCI-C 200\", \"make spring lighter\", \"make fall heavier\", \"swap in an easier class\", or answer \"what should I take to become a data analyst?\", \"what is INFO-I 201?\", \"which semester is hardest?\", \"what do I take first?\", \"why these classes?\", \"how many credits?\", \"which GenEd areas are left?\" and \"can I graduate early?\"";
+const GRAD_LIMIT = (term: string, p: Profile) => `${term} is after you graduate in ${p.gradTerm}. Pick a semester up to ${p.gradTerm}, or change your graduation term in Your answers.`;
+// Codes named in the last assistant reply, so "add the second one" or "add it" works after a suggestion.
+const ORDINAL: Record<string, number> = { first: 0, "1st": 0, second: 1, "2nd": 1, third: 2, "3rd": 2 };
+function lastSuggested(m: string, history: ChatRequest["history"]): string | undefined {
+  const prev = [...history].reverse().find((h) => h.role === "ai");
+  const codes = prev ? parseCodes(prev.text) : [];
+  const nth = /\b(first|1st|second|2nd|third|3rd)\b/i.exec(m)?.[1]?.toLowerCase();
+  return nth ? codes[ORDINAL[nth] ?? 0] : /\b(it|that|this|that one|this one)\b/i.test(m) ? codes[0] : undefined;
+}
+const describeCourse = (c: Course): string => {
+  const g = genedOf(c);
+  const desc = c.description.trim();
+  return `${c.code} ${c.title.toLowerCase()}: ${c.credits} credits${g.length ? `, counts for ${g.join(" and ")}` : ""}${c.offered ? `, offered ${c.offered}` : ""}.${desc ? `\n${desc.length > 320 ? `${desc.slice(0, 320).replace(/\s+\S*$/, "")}…` : desc}` : " The catalog has no description for it; check iGPS for details."}`;
+};
 
 export async function replyToChat(r: ChatRequest, rank: Ranker, now: Date, cat: Catalog = defaultCatalog): Promise<ChatResponse> {
   const { message: m, plan, profile: p } = r;
   const all = plan.semesters.flatMap((t) => t.items);
-  const codes = parseCodes(m).filter((c) => all.some((i) => i.code === c));
+  const named = parseCodes(m);
+  const codes = named.filter((c) => all.some((i) => i.code === c));
+  const known = named.map((c) => cat.byCode.get(norm(c))?.[0]).find((c) => c !== undefined);
   const term = termIn(m, plan, now);
   const ctx: Ctx = { cat, p, scores: new Float32Array(cat.courses.length), taken: new Set(p.taken.map(norm)), inPlan: new Set(all.map((i) => norm(i.code))) };
   const say = (reply: string, next: Plan | null = null): ChatResponse => ({ reply, plan: next });
+
+  if (/^\s*(hi|hey|hello|yo|thanks|thank you|thx|ok|okay|cool)\b[\s!.?]*$/i.test(m)) {
+    return say(/thank|thx/i.test(m) ? "Happy to help. Ask me anything else about your plan." : `Hi! ${HELP}`);
+  }
+
+  if (known && !codes.includes(known.code) && /\b(what|tell|about|describe|cover|info|learn)\b/i.test(m) && !/\b(add|put|take it)\b/i.test(m)) {
+    return say(`${describeCourse(known)}\nIt isn't in your plan. Say "add ${known.code}" to add it.`);
+  }
+  if (codes[0] && /\b(what is|what's|what does|tell me about|describe|cover|about)\b/i.test(m) && !/\bwhy\b/i.test(m)) {
+    const where = termOf(plan, codes[0])?.term;
+    return say(`${describeCourse(cat.byCode.get(norm(codes[0]))?.[0] ?? { code: codes[0], title: all.find((i) => i.code === codes[0])?.name ?? "", credits: "", offered: "", attributes: "", description: "", dept: "" })}${where ? `\nIt's planned for ${where}.` : ""}`);
+  }
 
   if (/\bwhy\b/i.test(m)) {
     const list = (codes.length ? all.filter((i) => codes.includes(i.code)) : all).slice(0, 12);
@@ -290,6 +336,7 @@ export async function replyToChat(r: ChatRequest, rank: Ranker, now: Date, cat: 
   const code = codes[0];
   if (code && /\b(move|push|shift|switch|put)\b/i.test(m)) {
     if (!term) return say(`Which semester should ${code} move to? Try "move ${code} to Fall 2027".`);
+    if (afterGrad(term, p)) return say(GRAD_LIMIT(term, p));
     const moved = moveClass(plan, code, term);
     return moved ? say(`Moved ${code} to ${term}.`, moved) : say(HELP);
   }
@@ -306,6 +353,34 @@ export async function replyToChat(r: ChatRequest, rank: Ranker, now: Date, cat: 
     const swapped = { ...itemOf(alt, "suggested", where, area ? `Covers ${area}, at a lower level than ${old.code}.` : `An easier class in the same department as ${old.code}.`, fitOf(alt, p)) };
     return say(`Swapped ${old.code} for ${alt.code} ${alt.title.toLowerCase()}, a ${level(alt.code)}-level class.`,
       { ...plan, semesters: plan.semesters.map((t) => ({ ...t, items: t.items.map((i) => i.code === old.code ? swapped : i) })) });
+  }
+
+  const heft = (t: Plan["semesters"][number]) => creditsOf(t.items) + t.items.reduce((a, i) => a + Math.max(level(i.code) - 200, 0) / 100, 0);
+  if (/\b(hardest|toughest|heaviest|busiest|easiest|lightest)\b/i.test(m)) {
+    const ranked = [...plan.semesters].filter((t) => t.items.length).sort((a, b) => heft(b) - heft(a));
+    const easy = /\b(easiest|lightest)\b/i.test(m);
+    const t = easy ? ranked.at(-1) : ranked[0];
+    if (!t) return say("There are no classes in this plan yet.");
+    const upper = t.items.filter((i) => level(i.code) >= 300).length;
+    return say(`${t.term} looks ${easy ? "lightest" : "hardest"}: ${creditsOf(t.items)} credits${upper ? ` with ${upper} upper-level ${upper === 1 ? "class" : "classes"}` : ""} (${t.items.map((i) => i.code).join(", ")}). ${easy ? `Say "make ${t.term} heavier" to add a class.` : `Say "make ${t.term} lighter" to take one out.`}`);
+  }
+  if (/\b(first|start with|begin with|next semester|right now|this semester|register for)\b/i.test(m) && !/\b(add|move|drop)\b/i.test(m)) {
+    const t = plan.semesters.find((x) => x.items.length);
+    return say(t ? `Start with ${t.term}:\n${t.items.map((i) => `${i.code} ${i.name.toLowerCase()} (${i.credits} cr)`).join("\n")}\n${t.items[0]?.deadline ?? ""}` : "There are no classes in this plan yet.");
+  }
+  if (/\b(too hard|too difficult|realistic|manageable|doable|workload|lot of work|is this (plan )?(ok|good|hard))\b/i.test(m)) {
+    const target = loadOf(p);
+    const over = plan.semesters.filter((t) => creditsOf(t.items) > target);
+    const upper = all.filter((i) => level(i.code) >= 300).length;
+    return say(`${over.length ? `${over.map((t) => `${t.term} (${creditsOf(t.items)} cr)`).join(", ")} ${over.length === 1 ? "is" : "are"} above your ${target}-credit target. ` : `Every semester is at or under your ${target}-credit target. `}${upper} of ${all.length} classes are 300-level or higher. Say "make it lighter" or "swap in an easier class" to ease it.`);
+  }
+  if (/\b(internships?|clubs?|jobs? fair|study abroad|research position|professor|rate ?my|scholarship)/i.test(m)) {
+    return say(`${NOT_LISTED} IU's career services and your advisor can help with that. I can add classes that build toward it: try "what should I take to become a UX designer?"`);
+  }
+  if (/\b(minor|double major|second major|switch(ing)? major|change (my )?major)\b/i.test(m)) {
+    return say(p.minor
+      ? `Your plan already includes classes for your ${p.minor} minor. To change your major or minor, edit Your answers and build a new roadmap; ask your advisor which courses the program requires.`
+      : "Your plan doesn't include a minor. Add one in Your answers and build a new roadmap, and ask your advisor which courses it requires.");
   }
 
   if (/\b(lighter|lighten|less|fewer|too (much|many|heavy)|easier (load|semester|schedule)|overloaded)\b/i.test(m)) {
@@ -339,13 +414,42 @@ export async function replyToChat(r: ChatRequest, rank: Ranker, now: Date, cat: 
     return say(`${plan.semesters.map((t) => `${t.term}: ${creditsOf(t.items)} credits`).join("\n")}\nTotal: ${taken} taken + ${planned} planned.`);
   }
 
-  if (/\b(add|want|need|interested|something|more|class (on|about|in|for)|course (on|about|in|for))\b/i.test(m)) {
-    const forInterests = /my interests?/i.test(m);
+  const career = /\b(?:become|(?:to|wanna) be) an? ([a-z ]{3,40})|\bcareer (?:in|as) ([a-z ]{3,40})|\b(?:job|work) (?:as|in) an? ?([a-z ]{3,40})/i.exec(m);
+  if (career && !/\badd\b/i.test(m)) {
+    const goal = (career[1] ?? career[2] ?? career[3] ?? "").replace(/\b(what|which|should|classes?|courses?|take|do|i|need)\b.*$/i, "").trim();
+    ctx.scores = await rank(goal);
+    const picks: Course[] = [];
+    for (let i = 0; i < 3; i++) {
+      const c = best(ctx, eligible(ctx, maxLevelFor(p, 2, []), 5));
+      if (!c) break;
+      picks.push(c);
+      ctx.inPlan.add(norm(c.code));
+    }
+    if (!picks.length) return say(`I couldn't find classes for "${goal}" that you haven't taken or planned. Try other words.`);
+    return say(`For ${goal}, these classes fit and aren't in your plan yet:\n${picks.map((c) => `${c.code} ${c.title.toLowerCase()} (${c.credits} cr)`).join("\n")}\nSay "add the first one" or "add ${picks[0]?.code}" to put one in. Ask your advisor which ones your degree counts.`);
+  }
+
+  const pick = (known && !codes.includes(known.code) ? known.code : undefined) ?? (/\badd|put|take\b/i.test(m) ? lastSuggested(m, r.history) : undefined);
+  const exact = pick ? cat.byCode.get(norm(pick))?.[0] : undefined;
+  if (exact && /\b(add|put|take|include|want)\b/i.test(m)) {
+    if (ctx.taken.has(norm(exact.code))) return say(`You've already taken ${exact.code}.`);
+    const into = term ?? [...plan.semesters].sort((a, b) => creditsOf(a.items) - creditsOf(b.items))[0]?.term ?? planTerms(p, now)[0] ?? "";
+    if (afterGrad(into, p)) return say(GRAD_LIMIT(into, p));
+    const item = itemOf(exact, "suggested", into, "You asked for this class.", fitOf(exact, p));
+    const has = plan.semesters.some((t) => t.term === into);
+    const semesters = has ? plan.semesters.map((t) => t.term === into ? { ...t, items: [...t.items, item] } : t) : [...plan.semesters, { term: into, items: [item] }];
+    return say(`Added ${exact.code} ${exact.title.toLowerCase()} (${exact.credits} cr) to ${into}.`, sortTerms({ ...plan, semesters }));
+  }
+
+  const heavier = /\b(heavier|busier|harder|fill|more classes|another class)\b/i.test(m);
+  if (heavier || /\b(add|want|need|interested|something|more|class (on|about|in|for)|course (on|about|in|for))\b/i.test(m)) {
+    const forInterests = heavier || /my interests?/i.test(m);
     const area = GENED_AREAS.find((a) => m.toLowerCase().includes(a.toLowerCase()));
     const topic = forInterests ? queryOf(p, "interests", "") : m.replace(/\b(add|want|need|please|can you|could you|i'd like|interested in|something|about|more)\b/gi, " ");
     if (!area && !words(topic).length) return say(`What should the class be about? ${HELP}`);
     ctx.scores = await rank(topic);
     const into = term ?? [...plan.semesters].sort((a, b) => creditsOf(a.items) - creditsOf(b.items))[0]?.term ?? planTerms(p, now)[0] ?? "";
+    if (afterGrad(into, p)) return say(GRAD_LIMIT(into, p));
     const c = best(ctx, (x) => (!area || genedOf(x).includes(area)) && eligible(ctx, maxLevelFor(p, 2, []), 5)(x));
     if (!c) return say("I couldn't find a matching class you haven't taken. Try other words.");
     const item = itemOf(c, "suggested", into, area ? `Covers ${area}, which you asked for.` : `You asked for ${words(topic).slice(0, 4).join(" ")}.`, fitOf(c, p));

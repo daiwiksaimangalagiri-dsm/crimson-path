@@ -3,7 +3,7 @@ import { flushSync } from "react-dom";
 import termRows from "../shared/data/terms.json" with { type: "json" };
 import { catalog, firstNum, GENED_AREAS, genedOf, norm } from "../shared/catalog.ts";
 import { upcomingTerms } from "../shared/programs.ts";
-import { creditsEarned, moveClass, planTerms } from "../shared/rules.ts";
+import { creditsEarned, fitToGrad, moveClass, planTerms } from "../shared/rules.ts";
 import type { ChatMessage, Mode, Plan, Profile, SavedRoadmap } from "../shared/schemas.ts";
 import { createRoadmap, deleteSavedRoadmap, listSavedRoadmaps, updateSavedRoadmap } from "./api.ts";
 import { Assistant } from "./Assistant.tsx";
@@ -121,6 +121,12 @@ export function Planner({ profile, onRetake, onEditTaken, onStartOver, onEditAns
     setBuilt(next);
     setSaved(updateSavedRoadmap(next));
   };
+  // A roadmap never runs past graduation: classes after it (say the graduation term moved earlier) join the last semester left.
+  useEffect(() => {
+    if (!built) return;
+    const plan = fitToGrad(built.plan, profile);
+    if (plan !== built.plan) keep({ ...built, plan });
+  }, [built?.id, profile.gradTerm]); // only on open and when graduation changes, not on every edit
   const open = (r: Built, v: View = "semesters") => transition(() => {
     setBuilt(r);
     setView(v);

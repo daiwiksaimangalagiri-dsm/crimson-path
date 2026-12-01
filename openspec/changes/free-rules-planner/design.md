@@ -51,6 +51,12 @@ The block "I" stood in for a brand mark; the lead asked for something more engag
 ### Decision: Counselor suggestions collapse, dated by build
 The lead asked for the counselor's suggestions on Progress to start collapsed, with a date and a way to reveal them. The notes themselves carry no date, and `savedAt` changes on every edit, so a saved roadmap gets an optional `builtAt` set once when it's built; roadmaps saved before this fall back to `savedAt`. The collapse is a native `<details>`, so it needs no state and works from the keyboard. Pasted interests collapse the same way (the lead asked for this after first keeping them open), with "Show N points" since they're the student's own words, not suggestions.
 
+### Decision: A chat that answers what students ask, still without AI
+The lead found the chat wasn't adapting to questions: career goals, "what is X", "which semester is hardest", "what first", "make fall heavier" and greetings all got the same help text. The lead chose to keep the free rules planner over hosting Claude (which needs a server holding a key and costs money per message). New phrase rules cover those questions; career questions rank the catalog by the goal and suggest three classes at the student's level, and "add the first one" or "add it" reads the codes in the last reply from the chat history the request already carries. Internships, clubs and minors get a pointer to career services, the advisor or Your answers instead of a guess. Unusual phrasings still fall through to the help list.
+
+### Decision: Nothing past graduation
+Chat could add or move classes into any future term, so a student graduating in Spring 2028 could end up with a Fall 2029. Chat now refuses terms after the graduation term and says why. A saved roadmap that runs past graduation (the student moved it earlier in Your answers) has those classes spread into the remaining semesters when it opens, lightest first, rather than dropped (the lead's choice) or piled into the last semester (a first try put 44.5 credits there). Those semesters can end up above the student's load; Progress already flags that.
+
 ## Risks / Trade-offs
 
 - [Model download blocked or slow] → keyword matching takes over, logged as `matcher_fallback`.

@@ -36,3 +36,4 @@
 - [x] 6.9 Final cleanup (2026-11-28): private web helpers, current setup guide and CLAUDE.md, clean install with 0 vulnerabilities, live run with no console errors; fixed GenEd areas left uncovered and taken counselor classes using up room. Verify all checks, `npm run e2e`, build and spec
 - [x] 6.10 Collapse the counselor's suggestions on Progress behind Show, dated with the roadmap's build date (requested 2026-11-30). Verify tests, `npm run e2e` and section screenshots
 - [x] 6.11 Collapse pasted interests on Progress the same way, dated (requested 2026-11-30). Verify tests, `npm run e2e` and section screenshots in both themes
+- [x] 6.12 Chat answers career, class, hardest-semester, first-semester, workload, heavier and follow-up questions; nothing planned past graduation, and saved roadmaps trimmed on open (requested 2026-12-01). Verify tests, `npm run e2e` and a live chat run

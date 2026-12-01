@@ -7,7 +7,7 @@ Builds and changes roadmaps without an API key, using fixed rules over the catal
 ## ADDED Requirements
 
 ### Requirement: Roadmaps are built by rules without an API key
-The system SHALL build the roadmap in the browser from the profile, classes taken, and counselor notes or interests, with no API key or server. It SHALL plan from the next term through the graduation term, include summer terms only when the student chose summer classes, and fill each semester up to the student's load in this order: classes the counselor named, two major classes, one class for an uncovered GenEd area, one interest class, one minor class, then major and interest classes. It SHALL stop adding classes once taken and planned credits reach 120, and SHALL run the plan checks on the result.
+The system SHALL build the roadmap in the browser from the profile, classes taken, and counselor notes or interests, with no API key or server. It SHALL plan from the next term through the graduation term and never past it; a saved roadmap that runs past the graduation term (because the student moved it earlier) SHALL move those classes into the remaining semesters, lightest first, when it opens, include summer terms only when the student chose summer classes, and fill each semester up to the student's load in this order: classes the counselor named, two major classes, one class for an uncovered GenEd area, one interest class, one minor class, then major and interest classes. It SHALL stop adding classes once taken and planned credits reach 120, and SHALL run the plan checks on the result.
 
 #### Scenario: Counselor notes
 - **WHEN** the notes name INFO-I 201 and CSCI-C 200, mention BUS-M 999 and a UX club, and the student took INFO-I 101
@@ -61,7 +61,7 @@ The system SHALL rank classes by how close their title and description are in me
 - **THEN** the roadmap is built with word matching and no error is shown
 
 ### Requirement: Chat changes the plan by phrase rules
-The system SHALL answer chat messages without AI: add a class on a topic or GenEd area (to a named semester or the lightest one), move a named class to a semester, drop a named class, swap a class for a lower-level one in the same GenEd area or department, make semesters lighter by removing a suggested class, and answer why, credits, GenEd and graduation questions. It SHALL reply with what it can do when it doesn't recognize a message. Changes SHALL be saved like any other edit.
+The system SHALL answer chat messages without AI: add a class on a topic or GenEd area (to a named semester or the lightest one), add a class by its code, add a class from its last reply ("add the first one", "add it"), move a named class to a semester, drop a named class, swap a class for a lower-level one in the same GenEd area or department, make semesters lighter by removing a suggested class or heavier by adding an interest class, suggest three classes for a career ("to become a data analyst"), describe a class by its code, name the hardest or lightest semester, list what to take first, judge the workload against the student's credit target, answer why, credits, GenEd and graduation questions, reply to greetings, and point internship, club and minor questions to career services, the advisor or Your answers. It SHALL NOT add or move a class past the graduation term, and SHALL say why. It SHALL reply with what it can do when it doesn't recognize a message. Changes SHALL be saved like any other edit.
 
 #### Scenario: Move a class
 - **WHEN** the student types "move CSCI-C 200 to fall 2027"
@@ -70,6 +70,14 @@ The system SHALL answer chat messages without AI: add a class on a topic or GenE
 #### Scenario: Add by topic
 - **WHEN** the student types "add a photography class in spring 2028"
 - **THEN** a photography class they haven't taken is added to Spring 2028
+
+#### Scenario: Follow up on a suggestion
+- **WHEN** the student asks "what should I take to become a data analyst?" and then types "add the second one"
+- **THEN** the second class from the reply is added to the plan
+
+#### Scenario: Nothing past graduation
+- **WHEN** a student graduating Spring 2028 types "add a class in fall 2029"
+- **THEN** the plan doesn't change and the reply says Fall 2029 is after graduation
 
 #### Scenario: Unrecognized message
 - **WHEN** the student types "tell me a joke"

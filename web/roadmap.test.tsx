@@ -79,29 +79,13 @@ describe("roadmap", () => {
     }
   });
 
-  it("shows each major requirement as met, planned or open under Progress", async () => {
-    render(<Planner profile={{ ...profile, taken: ["INFO-I 101"] }} onRetake={vi.fn()} onEditTaken={vi.fn()} />);
-    click("Try sample notes");
-    click(/^Build my roadmap/);
-    await screen.findByRole("textbox", { name: "Roadmap name" });
+  it("plans from the major's requirements without listing them under Progress", async () => {
+    await build();
+    // Spring 2027 is full of counselor classes, so required classes start later: look across every semester.
+    const panels = screen.getAllByRole("tabpanel", { hidden: true }).map((p) => p.textContent ?? "").join(" ");
+    expect(panels).toMatch(/Required for your Informatics major/);
     click(/^Progress/);
-    const section = await screen.findByRole("region", { name: "Major requirements" });
-    // INFO-I 101 and 201 are in one core requirement: it lists the taken class and the planned one with its semester.
-    const core = within(section).getAllByRole("listitem").find((li) => /All of INFO-I 101/.test(li.textContent ?? ""));
-    expect(core?.textContent).toMatch(/Taken: INFO-I 101/);
-    expect(core?.textContent).toMatch(/Planned: INFO-I 201 \(Spring 2027\)/);
-    expect(section.textContent).toMatch(/Planned: PHIL-P 141 \(Spring 2027\)/); // a choose-one requirement planned
-    expect(section.textContent).toMatch(/Check with your advisor/);
-    expect(within(section).getByRole("link", { name: /2026–27 bulletin/ })).toBeTruthy();
-  });
-
-  it("says when a major's requirements aren't in CrimsonPath yet", async () => {
-    render(<Planner profile={{ ...profile, major: "Robotics" }} onRetake={vi.fn()} onEditTaken={vi.fn()} />);
-    click("Try sample notes");
-    click(/^Build my roadmap/);
-    await screen.findByRole("textbox", { name: "Roadmap name" });
-    click(/^Progress/);
-    expect((await screen.findByRole("region", { name: "Major requirements" })).textContent).toMatch(/Robotics requirements aren't in CrimsonPath yet/);
+    expect(screen.queryByRole("region", { name: "Major requirements" })).toBeNull();
   });
 
   it("collapses the counselor's suggestions under Progress, dated, until revealed", async () => {

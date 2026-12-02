@@ -41,3 +41,7 @@
 ## 9. Check every program (requested 2026-12-02)
 
 - [x] 9.1 Add an audit to the collector that flags suspicious programs (no plannable group, sentence-like titles, codes in text groups, "all of" groups with many courses, needs larger than their options, required credits far above the program's total, stray notes). Fix parser patterns that repeat, and list what's left for the lead in `audit.md`. Verify the flag count before and after, and `npm run check`
+
+## 10. Hide requirement lists (requested 2026-12-02)
+
+- [x] 10.1 Remove the Major and Minor requirements sections from Progress; keep planning from requirements. Verify `web/roadmap.test.tsx`, `npm run e2e` and a Progress screenshot

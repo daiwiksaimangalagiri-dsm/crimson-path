@@ -51,9 +51,9 @@ For a matched major, the system SHALL fill each semester in this order: classes 
 - **WHEN** a senior graduating next term still has more required credits than fit
 - **THEN** the plan holds what fits and the rest are listed under "Ask your advisor"
 
-### Requirement: Progress shows each requirement's status
-The Progress view SHALL show a "Major requirements" section and, when the student has a minor, a "Minor requirements" section. Each group SHALL show its name, what it needs, and whether it's met (by classes taken), planned (with the semester), or open (with how much is left), listing the classes taken and planned toward it, with groups kept as text marked "Check with your advisor". The section SHALL link to the bulletin page it came from and note the bulletin year.
+### Requirement: Requirements stay behind the plan
+The system SHALL use a program's requirements to choose classes, and each required class SHALL say which requirement it meets in its reason. The Progress view SHALL NOT list requirement groups (the lead asked to keep them known, not displayed, on 2026-12-02); requirements that need an advisor, and required classes that didn't fit, SHALL still appear under Ask your advisor.
 
-#### Scenario: Mixed status
-- **WHEN** a student has taken INFO-I 101 and the plan has INFO-I 201 in Spring 2027, both in the Informatics core requirement
-- **THEN** that requirement lists INFO-I 101 as taken and INFO-I 201 as planned for Spring 2027, and shows how many courses are still open
+#### Scenario: Progress without requirement lists
+- **WHEN** an Informatics student opens Progress
+- **THEN** there is no Major requirements section, and planned classes still say "Required for your Informatics major"

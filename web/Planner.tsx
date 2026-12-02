@@ -5,8 +5,7 @@ import { catalog, firstNum, GENED_AREAS, genedOf, norm } from "../shared/catalog
 import { upcomingTerms } from "../shared/programs.ts";
 import { creditsEarned, fitToGrad, moveClass, planTerms } from "../shared/rules.ts";
 import type { ChatMessage, Mode, Plan, Profile, SavedRoadmap } from "../shared/schemas.ts";
-import { createRoadmap, deleteSavedRoadmap, getRequirements, listSavedRoadmaps, updateSavedRoadmap } from "./api.ts";
-import { programsFor, statusOf, type GroupStatus, type Program, type Requirements } from "../shared/requirements.ts";
+import { createRoadmap, deleteSavedRoadmap, listSavedRoadmaps, updateSavedRoadmap } from "./api.ts";
 import { initials as clubInitials, logoUrl, type ClubPick } from "../shared/clubs.ts";
 import { Assistant } from "./Assistant.tsx";
 import { CommandMenu, type Command } from "./CommandMenu.tsx";
@@ -576,70 +575,6 @@ function ClubList({ clubs }: { clubs: ClubPick[] }) {
   );
 }
 
-// A program's requirement groups with their status, for the Progress view.
-function RequirementList({ program, status, planned, profile }: { program: Program; status: GroupStatus[]; planned: { code: string; term: string }[]; profile: Profile }) {
-  const needOf = (st: GroupStatus): string => {
-    const g = st.group;
-    const n = g.need;
-    if (n.kind === "text") return g.text && g.text !== g.title ? g.text : "Stated in words in the bulletin";
-    if (n.kind === "all") return g.courses.length > 4 ? `All of ${g.courses.slice(0, 4).join(", ")} and ${g.courses.length - 4} more` : `All of ${g.courses.join(", ")}`;
-    const options = g.courses.length + g.ranges.length;
-    const from = `from ${options} ${options === 1 ? "option" : "options"}`;
-    return n.kind === "credits" ? `${n.n} credit hours ${from}` : `${n.n} ${n.n === 1 ? "course" : "courses"} ${from}`;
-  };
-  const stateOf = (st: GroupStatus): string => {
-    if (st.state === "advisor") return "Check with your advisor";
-    const taken = st.used.filter((c) => profile.taken.includes(c));
-    const ahead = st.used.filter((c) => !profile.taken.includes(c)).map((c) => `${c} (${planned.find((x) => x.code === c)?.term ?? ""})`);
-    const parts = [taken.length ? `Taken: ${taken.join(", ")}` : "", ahead.length ? `Planned: ${ahead.join(", ")}` : ""].filter(Boolean).join(". ");
-    if (st.state === "met") return `Met. ${parts}`;
-    if (st.state === "planned") return parts;
-    const unit = st.group.need.kind === "credits" ? "credit hours" : st.left === 1 ? "course" : "courses";
-    return `Open: ${st.left} ${unit} left${parts ? `. ${parts}` : ""}`;
-  };
-  const icon = (st: GroupStatus): IconName => st.state === "met" ? "checkCircle" : st.state === "planned" ? "halfCircle" : st.state === "advisor" ? "alert" : "circle";
-  return (
-    <>
-      <ul className="list reqs">
-        {status.map((st, k) => (
-          <li key={`${st.group.title}-${k}`} className={st.state}>
-            <Icon name={icon(st)} />
-            <span>
-              <b>{st.group.title}</b>
-              <span className="muted">{needOf(st)}</span>
-              <span className="req-state">{stateOf(st)}</span>
-              {st.group.missing.length > 0 && (st.group.need.kind === "all"
-                ? <span className="muted">Not in CrimsonPath's catalog: {st.group.missing.join(", ")}</span>
-                : <span className="muted">{st.group.missing.length} more {st.group.missing.length === 1 ? "option isn't" : "options aren't"} in CrimsonPath's catalog</span>)}
-            </span>
-          </li>
-        ))}
-      </ul>
-      {program.notes.length > 0 && (
-        <details className="reveal"><summary>Show {program.notes.length} {program.notes.length === 1 ? "rule" : "rules"} from the bulletin</summary>
-          <ul className="list plain">{program.notes.map((n, k) => <li key={k}><Icon name="notes" /><span>{n}</span></li>)}</ul>
-        </details>
-      )}
-      <p className="foot-note">{program.track ? `${program.track}. ` : ""}From the <a href={program.url} target="_blank" rel="noreferrer">2026–27 bulletin</a>. Check your exact requirements with your advisor.</p>
-    </>
-  );
-}
-
-// A Progress section for the major or minor: its requirements, or why CrimsonPath doesn't have them.
-function requirementSection(kind: "Major" | "Minor", name: string, program: Program | undefined, isLoaded: boolean, error: string, built: Built, profile: Profile): ProgressSection {
-  const planned = built.plan.semesters.flatMap((t) => t.items.map((i) => ({ code: i.code, term: t.term })));
-  const status = program ? statusOf(program, profile.taken, planned, catalog) : [];
-  const counted = status.filter((g) => g.state !== "advisor");
-  return {
-    id: kind.toLowerCase(), title: `${kind} requirements`, icon: "list", wide: true,
-    meta: program ? `${counted.filter((g) => g.state === "met").length} of ${counted.length} met, ${counted.filter((g) => g.state === "planned").length} planned` : "",
-    body: error ? <p className="empty-line">{error}</p>
-      : !isLoaded ? <p className="empty-line">Loading the bulletin's requirements…</p>
-      : program ? <RequirementList program={program} status={status} planned={planned} profile={profile} />
-      : <p className="empty-line">{name} requirements aren't in CrimsonPath yet, so this plan picks {kind.toLowerCase()} classes from its departments. Your advisor has the full list.</p>,
-  };
-}
-
 // One Progress section. Every section has the same shape, so new data only needs a new entry in `sections`.
 type ProgressSection = { id: string; title: string; icon: IconName; meta: string; wide?: boolean; body: ReactNode; note?: string };
 
@@ -655,10 +590,6 @@ function ProgressView({ built, profile }: { built: Built; profile: Profile }) {
   const covered = gened.filter((g) => g.done || g.taken + g.planned > 0).length;
   const over = plan.semesters.filter((t) => creditsIn(t.items) > target).length;
   const pct = (n: number) => `${Math.min((n / DEGREE_CREDITS) * 100, 100)}%`;
-  const [reqs, setReqs] = useState<Requirements | null>(null);
-  const [reqError, setReqError] = useState("");
-  useEffect(() => { getRequirements().then(setReqs, (e: unknown) => setReqError(e instanceof Error ? e.message : String(e))); }, []);
-  const programs = reqs ? programsFor(reqs, profile) : { major: undefined, minor: undefined };
 
   const stats: { label: string; value: string; sub?: string; icon: IconName; tone: string }[] = [
     { label: "Credits", value: `${Math.round(prog.taken + prog.planned)}`, sub: `of ${DEGREE_CREDITS}`, icon: "gauge", tone: "crimson" },
@@ -698,8 +629,6 @@ function ProgressView({ built, profile }: { built: Built; profile: Profile }) {
         </>
       ),
     },
-    requirementSection("Major", profile.major, programs.major, reqs !== null, reqError, built, profile),
-    ...(profile.minor ? [requirementSection("Minor", profile.minor, programs.minor, reqs !== null, reqError, built, profile)] : []),
     {
       id: "gened", title: "GenEd areas", icon: "checkCircle", meta: `${covered} of ${gened.length} covered`,
       body: <GenEdList built={built} profile={profile} />,

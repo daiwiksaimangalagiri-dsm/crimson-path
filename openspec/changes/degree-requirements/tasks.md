@@ -44,4 +44,4 @@
 
 ## 10. Hide requirement lists (requested 2026-12-02)
 
-- [x] 10.1 Remove the Major and Minor requirements sections from Progress; keep planning from requirements. Verify `web/roadmap.test.tsx`, `npm run e2e` and a Progress screenshot
+- [x] 10.1 Collapse the Major and Minor requirements sections on Progress behind Show (first removed, then kept collapsed at the lead's request); keep planning from requirements. Fix the Informatics Ethics group titled Statistics. Verify `web/roadmap.test.tsx`, `npm run e2e` and screenshots collapsed and open

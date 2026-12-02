@@ -79,13 +79,19 @@ describe("roadmap", () => {
     }
   });
 
-  it("plans from the major's requirements without listing them under Progress", async () => {
+  it("plans from the major's requirements and keeps them collapsed under Progress", async () => {
     await build();
     // Spring 2027 is full of counselor classes, so required classes start later: look across every semester.
     const panels = screen.getAllByRole("tabpanel", { hidden: true }).map((p) => p.textContent ?? "").join(" ");
     expect(panels).toMatch(/Required for your Informatics major/);
     click(/^Progress/);
-    expect(screen.queryByRole("region", { name: "Major requirements" })).toBeNull();
+    // Collapsed until asked for, like the counselor's suggestions.
+    const section = await screen.findByRole("region", { name: "Major requirements" });
+    const reveal = section.querySelector("details");
+    expect(reveal?.open).toBe(false);
+    fireEvent.click(within(section).getByText(/^Show \d+ requirements?$/));
+    expect(reveal?.open).toBe(true);
+    expect(section.textContent).toMatch(/All of INFO-I 101/);
   });
 
   it("collapses the counselor's suggestions under Progress, dated, until revealed", async () => {

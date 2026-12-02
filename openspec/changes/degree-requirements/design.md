@@ -57,8 +57,8 @@ Counselor classes stay first. The counselor named them for this student, and the
 5. Whatever doesn't fit by graduation goes to `ask_advisor` with the group title.
 Minor groups take the place of today's single minor-class step, after interest classes. Unmatched programs run today's code path unchanged.
 
-### Decision: Requirements aren't shown on Progress (2026-12-02)
-The lead asked to keep requirements known but not displayed. The Major and Minor requirements sections were removed; `statusOf` stays because the planner uses it to skip met groups. Each required class's reason still names its requirement, and advisor items still appear.
+### Decision: Requirements collapsed on Progress (2026-12-02)
+The lead first asked to keep requirements known but not displayed, then to keep them viewable on request, like the counselor's suggestions. The Major and Minor requirements sections stay, collapsed in a native `<details>` behind "Show N requirements"; the header still shows how many are met and planned. Each required class's reason still names its requirement.
 
 ### Decision (superseded above): Progress reads requirement status from the plan, not stored state
 Status is computed from the profile's taken classes and the open plan each time (`shared/requirements.ts`), so chat edits and course map picks update it with no extra saving. The Progress section reuses the existing section shape.

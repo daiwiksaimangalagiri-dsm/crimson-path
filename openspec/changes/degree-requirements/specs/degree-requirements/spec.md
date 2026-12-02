@@ -51,9 +51,9 @@ For a matched major, the system SHALL fill each semester in this order: classes 
 - **WHEN** a senior graduating next term still has more required credits than fit
 - **THEN** the plan holds what fits and the rest are listed under "Ask your advisor"
 
-### Requirement: Requirements stay behind the plan
-The system SHALL use a program's requirements to choose classes, and each required class SHALL say which requirement it meets in its reason. The Progress view SHALL NOT list requirement groups (the lead asked to keep them known, not displayed, on 2026-12-02); requirements that need an advisor, and required classes that didn't fit, SHALL still appear under Ask your advisor.
+### Requirement: Requirements stay behind the plan, viewable on request
+The system SHALL use a program's requirements to choose classes, and each required class SHALL say which requirement it meets in its reason. The Progress view SHALL show a "Major requirements" section (and "Minor requirements" when the student has a minor) collapsed, with a Show button that reveals each group's name, what it needs, and whether it's met (classes taken), planned (with the semester) or open (with how much is left), groups kept as text marked "Check with your advisor", and a link to the bulletin page with its year (the lead asked on 2026-12-02 for them collapsed, like the counselor's suggestions). Requirements that need an advisor, and required classes that didn't fit, SHALL still appear under Ask your advisor. A major without collected requirements SHALL say they aren't in CrimsonPath yet.
 
-#### Scenario: Progress without requirement lists
+#### Scenario: Collapsed until asked for
 - **WHEN** an Informatics student opens Progress
-- **THEN** there is no Major requirements section, and planned classes still say "Required for your Informatics major"
+- **THEN** the Major requirements section shows only "Show N requirements", and selecting it lists the groups, with INFO-I 101 under the core as taken and INFO-I 201 as planned with its semester

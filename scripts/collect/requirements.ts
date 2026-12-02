@@ -229,7 +229,8 @@ export function parseLines(lines: Line[]): { groups: Group[]; notes: string[] } 
     const counted = QUANT.test(t) && (/:\s*$/.test(t) || /follow|select|choose|complete|fulfill|fullfill/i.test(t)) && !(hasCode(t) && open);
     if (open && open.body.length && !hasCode(t) && !counted && /:$/.test(t) && t.length < 80) continue; // a topic label inside a list
     // A topic heading inside "Select one course from the following" ("Artificial Intelligence and Data Analytics") keeps the choice open.
-    if (open && (open.body.length || /:\s*$/.test(open.need)) && isHeading && !hasCode(t) && !counted && !POLICY.test(t) && t.length < 70 && !/^\d+\./.test(t)
+    // A heading with its own credit count ("Ethics (3 cr.)") is a new section, never a topic label.
+    if (open && (open.body.length || /:\s*$/.test(open.need)) && isHeading && !hasCode(t) && !counted && !POLICY.test(t) && t.length < 70 && !/^\d+\./.test(t) && !/\(\s*\d+(\.\d+)?\s*(cr|credit)/i.test(t)
       && /\b(one|two|three|select|choose|from)\b/i.test(open.need) && !/\ball\b|\bthe following (required )?courses\b/i.test(open.need)) continue;
     if (isHeading && !hasCode(t) && !counted) {
       flush();

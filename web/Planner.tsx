@@ -7,6 +7,7 @@ import { creditsEarned, fitToGrad, moveClass, planTerms } from "../shared/rules.
 import type { ChatMessage, Mode, Plan, Profile, SavedRoadmap } from "../shared/schemas.ts";
 import { createRoadmap, deleteSavedRoadmap, getRequirements, listSavedRoadmaps, updateSavedRoadmap } from "./api.ts";
 import { programsFor, statusOf, type GroupStatus, type Program, type Requirements } from "../shared/requirements.ts";
+import { initials as clubInitials, logoUrl, type ClubPick } from "../shared/clubs.ts";
 import { Assistant } from "./Assistant.tsx";
 import { CommandMenu, type Command } from "./CommandMenu.tsx";
 import { CourseMapView, trail, useCourseMap, type CourseMapState } from "./CourseMap.tsx";
@@ -432,6 +433,7 @@ function SemestersView({ built, profile, term, selected, onTerm, onSelect, onPro
                 </li>
               ))}
             </ul>
+            <ClubList clubs={plan.clubs.filter((c) => c.term === t.term)} />
           </section>
         );
       })}
@@ -536,6 +538,41 @@ function GenEdCard({ built, profile }: { built: Built; profile: Profile }) {
       <h2 className="card-title">GenEd areas</h2>
       <GenEdList built={built} profile={profile} />
     </section>
+  );
+}
+
+// A club's logo from beINvolved, or its initials when it has none or the logo doesn't load.
+function ClubLogo({ club }: { club: ClubPick }) {
+  const [isBroken, setIsBroken] = useState(false);
+  const src = logoUrl(club.logo);
+  return (
+    <span className="club-logo" aria-hidden="true">
+      {src && !isBroken ? <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" width={32} height={32} onError={() => setIsBroken(true)} /> : clubInitials(club.name)}
+    </span>
+  );
+}
+
+function ClubRow({ club, showTerm = false }: { club: ClubPick; showTerm?: boolean }) {
+  return (
+    <li className="club">
+      <ClubLogo club={club} />
+      <span className="club-main">
+        <a href={club.url} target="_blank" rel="noreferrer">{club.name}</a>
+        <span className="muted">{club.why}{showTerm ? ` ${club.term}.` : ""}</span>
+      </span>
+      {club.origin === "counselor" && <i className="dot c" aria-label="Counselor's pick" />}
+    </li>
+  );
+}
+
+// "Clubs to try" under a semester's classes.
+function ClubList({ clubs }: { clubs: ClubPick[] }) {
+  if (!clubs.length) return null;
+  return (
+    <div className="clubs">
+      <h3 id={`clubs-${clubs[0]?.term.replace(/\s/g, "-")}`}>Clubs to try</h3>
+      <ul className="club-list" aria-labelledby={`clubs-${clubs[0]?.term.replace(/\s/g, "-")}`}>{clubs.map((c) => <ClubRow key={c.id} club={c} />)}</ul>
+    </div>
   );
 }
 
@@ -674,6 +711,14 @@ function ProgressView({ built, profile }: { built: Built; profile: Profile }) {
       body: plan.ask_advisor.length
         ? <ul className="list advisor">{plan.ask_advisor.map((a) => <li key={a.need + a.why}><Icon name="alert" /><span><b>{a.need}</b><span className="muted">{a.why}</span></span></li>)}</ul>
         : <p className="empty-line">Every class in this plan is in IU's catalog, and nothing needs a second look.</p>,
+    },
+    {
+      id: "clubs", title: "Clubs", icon: "user",
+      meta: plan.clubs.length ? `${plan.clubs.length} to try` : "None yet",
+      body: plan.clubs.length
+        ? <ul className="club-list">{plan.clubs.map((c) => <ClubRow key={c.id} club={c} showTerm />)}</ul>
+        : <p className="empty-line">No clubs yet. Ask the assistant to "find a club for photography", or browse beINvolved.</p>,
+      note: "From IU's beINvolved organization list. Logos load from beINvolved; each name opens the club's page.",
     },
     {
       id: "notes", title: mode === "interests" ? "What you're interested in" : "What your counselor suggested", icon: "notes",

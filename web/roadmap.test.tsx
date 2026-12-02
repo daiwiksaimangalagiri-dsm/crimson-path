@@ -6,12 +6,17 @@ import { keywordRanker } from "../shared/match.ts";
 import { PlanSchema } from "../shared/schemas.ts";
 import { nextDeadline, Planner } from "./Planner.tsx";
 import reqFile from "./public/requirements.json" with { type: "json" };
+import clubsFile from "./public/clubs.json" with { type: "json" };
+import { clubKeywordRanker, type Club } from "../shared/clubs.ts";
 
 // The meaning model isn't loaded in tests; keyword matching stands in for it.
-vi.mock("./semantic.ts", () => ({ getRanker: () => Promise.resolve(keywordRanker(catalog)) }));
+vi.mock("./semantic.ts", () => ({
+  getRanker: () => Promise.resolve(keywordRanker(catalog)),
+  getClubRanker: (clubs: Club[]) => Promise.resolve(clubKeywordRanker(clubs)),
+}));
 // requirements.json is a static file the browser fetches; tests serve the real one.
-vi.stubGlobal("fetch", (url: string) => url.endsWith("requirements.json")
-  ? Promise.resolve(new Response(JSON.stringify(reqFile)))
+vi.stubGlobal("fetch", (url: string) => url.endsWith("requirements.json") ? Promise.resolve(new Response(JSON.stringify(reqFile)))
+  : url.endsWith("clubs.json") ? Promise.resolve(new Response(JSON.stringify(clubsFile)))
   : Promise.reject(new Error(`Unexpected fetch in tests: ${url}`)));
 
 const profile = { year: "Junior", school: "Luddy School of Informatics, Computing, and Engineering", major: "Informatics", gradTerm: "Spring 2028", summer: ["Internship or job"], interests: ["UX & design"], goal: "A full-time job", credits: "14–15 (typical)", learn: ["Hands-on projects"], priorCredits: "None", genedDone: [], language: "Spanish", avoid: [], honors: "No", time: "5–10", taken: [], takenOther: [] };
@@ -50,7 +55,28 @@ describe("roadmap", () => {
     expect(screen.getByRole("navigation", { name: "Breadcrumb" }).textContent).toMatch(/Fall 2027$/);
     expect(screen.getByRole("tabpanel", { name: /Fall 2027/ }).textContent).toContain("INFO-I 201");
     click(/^Progress/);
-    expect(within(screen.getByRole("region", { name: "Ask your advisor" })).getByText(/Join a UX club/)).toBeTruthy(); // clubs aren't classes
+    // The UX club line became a club: it's under Clubs, not Ask your advisor.
+    expect(within(screen.getByRole("region", { name: "Ask your advisor" })).queryByText(/Join a UX club/)).toBeNull();
+    expect(within(screen.getByRole("region", { name: "Clubs" })).getByText(/Your counselor suggested a UX club/)).toBeTruthy();
+  });
+
+  it("shows clubs under each semester's classes, with logos or initials and beINvolved links", async () => {
+    await build();
+    const panel = screen.getByRole("tabpanel", { name: /Spring 2027/ });
+    const clubs = within(panel).getByRole("list", { name: "Clubs to try" });
+    const items = within(clubs).getAllByRole("listitem");
+    expect(items).toHaveLength(2);
+    const link = within(items[0] ?? clubs).getByRole("link");
+    expect(link.getAttribute("href")).toMatch(/^https:\/\/beinvolved\.indiana\.edu\/organization\//);
+    for (const li of items) {
+      const img = li.querySelector("img");
+      if (img) {
+        expect(img.getAttribute("src")).toMatch(/^https:\/\/se-images\.campuslabs\.com\//);
+        expect(img.getAttribute("referrerpolicy")).toBe("no-referrer");
+        fireEvent.error(img); // a logo that fails to load shows initials instead
+      }
+      expect(li.querySelector(".club-logo")?.textContent ?? "x").toMatch(/^[A-Z0-9?]{0,2}$/);
+    }
   });
 
   it("shows each major requirement as met, planned or open under Progress", async () => {

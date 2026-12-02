@@ -5,7 +5,8 @@ import {
 } from "../shared/schemas.ts";
 import { buildRoadmap, replyToChat } from "../shared/rules.ts";
 import { programsFor, RequirementsSchema, type Requirements } from "../shared/requirements.ts";
-import { getRanker } from "./semantic.ts";
+import { getClubRanker, getRanker } from "./semantic.ts";
+import { ClubsFileSchema, type ClubIndex } from "../shared/clubs.ts";
 
 async function call<T>(path: string, body: unknown, schema: z.ZodType<T>): Promise<T> {
   let res: Response;
@@ -37,11 +38,28 @@ export function getRequirements(): Promise<Requirements> {
   return requirements;
 }
 
+// Clubs (web/public/clubs.json) load once, like requirements. If they can't load, plans are built without clubs.
+let clubIndex: Promise<ClubIndex | undefined> | null = null;
+export function getClubIndex(): Promise<ClubIndex | undefined> {
+  clubIndex ??= fetch(`${import.meta.env.BASE_URL}clubs.json`)
+    .then(async (res) => {
+      if (!res.ok) throw new Error(`clubs.json answered ${res.status}`);
+      const { clubs } = ClubsFileSchema.parse(await res.json());
+      return { clubs, rank: await getClubRanker(clubs) };
+    })
+    .catch((err: unknown) => {
+      console.warn(JSON.stringify({ event: "clubs_unavailable", reason: err instanceof Error ? err.message : String(err) }));
+      clubIndex = null; // try again next time
+      return undefined;
+    });
+  return clubIndex;
+}
+
 export const createRoadmap = async (r: RoadmapRequest): Promise<RoadmapResponse> =>
   useClaude ? call("/api/roadmap", r, RoadmapResponseSchema)
-    : buildRoadmap(r, await getRanker(), new Date(), undefined, programsFor(await getRequirements(), r.profile));
+    : buildRoadmap(r, await getRanker(), new Date(), undefined, programsFor(await getRequirements(), r.profile), await getClubIndex());
 export const createChatReply = async (r: ChatRequest): Promise<ChatResponse> =>
-  useClaude ? call("/api/chat", r, ChatResponseSchema) : replyToChat(r, await getRanker(), new Date());
+  useClaude ? call("/api/chat", r, ChatResponseSchema) : replyToChat(r, await getRanker(), new Date(), undefined, await getClubIndex());
 
 const KEY = "crimsonpath_profile_v4";
 

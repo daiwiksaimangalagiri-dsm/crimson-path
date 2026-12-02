@@ -50,5 +50,5 @@ export function checkPlan(cat: Catalog, plan: Plan, detected: Detected[], mode: 
       ask.push({ need: d.mentioned, why: "Your counselor mentioned this, but it isn't in the catalog. Double-check the code with them." });
     }
   }
-  return { profile_summary: plan.profile_summary, suggestions: plan.suggestions, semesters, ask_advisor: ask };
+  return { profile_summary: plan.profile_summary, suggestions: plan.suggestions, semesters, ask_advisor: ask, clubs: plan.clubs };
 }

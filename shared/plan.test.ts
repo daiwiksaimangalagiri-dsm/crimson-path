@@ -44,6 +44,6 @@ describe("checkPlan", () => {
   });
 
   it("fills defaults for a sloppy AI answer instead of throwing", () => {
-    expect(PlanSchema.parse({ semesters: "nope" })).toEqual({ profile_summary: "", suggestions: [], semesters: [], ask_advisor: [] });
+    expect(PlanSchema.parse({ semesters: "nope" })).toEqual({ profile_summary: "", suggestions: [], semesters: [], ask_advisor: [], clubs: [] });
   });
 });

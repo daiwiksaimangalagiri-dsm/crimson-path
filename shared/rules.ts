@@ -6,13 +6,15 @@ import { catalog as defaultCatalog, detectCodes, firstNum, GENED_AREAS, genedOf,
 import { courseText, dept, type Ranker, words } from "./match.ts";
 import { checkPlan } from "./plan.ts";
 import { candidates, statusOf, type Program } from "./requirements.ts";
+import type { Club, ClubIndex, ClubPick } from "./clubs.ts";
 import { upcomingTerms } from "./programs.ts";
 import type { ChatRequest, ChatResponse, Course, Detected, Mode, Plan, PlanItem, Profile, RoadmapResponse } from "./schemas.ts";
 
 const DEGREE_CREDITS = 120;
 const YEARS = ["Freshman", "Sophomore", "Junior", "Senior"];
 const DEPTS: Record<string, string[]> = programDepts;
-const NOT_LISTED = "Clubs, events and internships aren't in CrimsonPath's files yet.";
+const NOT_LISTED = "Events and internships aren't in CrimsonPath's files yet.";
+const CLUB_LINE = /\b(club|organization|org)s?\b/i;
 
 // What each quiz interest means in course words.
 const INTEREST_WORDS: Record<string, string> = {
@@ -185,10 +187,84 @@ function requiredQueue(prog: Program, ctx: Ctx, counselor: string[], label: stri
   return queue.sort((a, b) => tier(a.course) - tier(b.course) || a.order - b.order || level(a.course.code) - level(b.course.code));
 }
 
+// ---- Clubs ----
+
+// Short forms the keyword matcher would drop ("UX" is under three letters).
+const EXPAND: Record<string, string> = { ux: "ux user experience design interaction", ui: "user interface design", ai: "artificial intelligence", cs: "computer science", pr: "public relations", hr: "human resources", stem: "science technology engineering math" };
+const expand = (t: string) => t.replace(/\b(ux|ui|ai|cs|pr|hr|stem)\b/gi, (w) => EXPAND[w.toLowerCase()] ?? w);
+// Greek life and faith groups are suggested only when the student's own words point to them; otherwise they crowd generic matches.
+const NICHE = /Interfraternity|Pan-?Hellenic|Greek|Religious|Spiritual/i;
+const NICHE_ASK = /\b(frat|fraternit|sororit|greek|faith|church|christian|catholic|muslim|islam|jewish|hindu|buddhis|bible|religio|spiritual|prayer)/i;
+const clubNorm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+export const clubPick = (c: Club, term: string, origin: ClubPick["origin"], why: string): ClubPick =>
+  ({ id: c.id, name: c.name, logo: c.logo, url: c.url, term, origin, why });
+
+// The best club for a query that passes `ok` and isn't taken, or undefined when nothing matches at all.
+// `scores` from index.rank(expand(query)), computed once per query.
+function bestClub(index: ClubIndex, scores: Float32Array, query: string, ok: (c: Club) => boolean, min = 0): Club | undefined {
+  const niche = NICHE_ASK.test(query);
+  let top: Club | undefined;
+  let topScore = min;
+  index.clubs.forEach((c, i) => {
+    const s = scores[i] ?? 0;
+    if (s > topScore && ok(c) && (niche || !c.categories.some((k) => NICHE.test(k)))) { top = c; topScore = s; }
+  });
+  return top;
+}
+
+// Why a suggested club fits: a word the student used that the club mentions, else their major.
+function clubReason(c: Club, query: string, p: Profile): string {
+  const hay = `${c.name} ${c.summary}`.toLowerCase();
+  const w = words(expand(query)).find((x) => x.length > 3 && !/^(experience|human|interface|student|community|people|social|things|taking)$/.test(x) && hay.includes(x.replace(/(ies|s)$/, "")));
+  if (w) return `Matches your interest in ${w}.`;
+  return hay.includes(p.major.toLowerCase()) ? `Connects with your ${p.major} major.` : "Close to the interests you described.";
+}
+
+// Two clubs in the first semester and one in each later one (summers skipped). Clubs a counselor names come first,
+// by name or by the kind of club ("a UX club"). Returns the note lines it handled, so they leave Ask your advisor.
+async function planClubs(index: ClubIndex, p: Profile, mode: Mode, text: string, lines: string[], terms: string[]): Promise<{ picks: ClubPick[]; handled: Set<string> }> {
+  const slots = terms.filter((t) => !t.startsWith("Summer"));
+  const want = slots.length ? slots.length + 1 : 0;
+  const picks: ClubPick[] = [];
+  const handled = new Set<string>();
+  const used = new Set<string>();
+  const nextTerm = () => slots[picks.length === 0 ? 0 : Math.max(picks.length - 1, 0)] ?? slots.at(-1) ?? "";
+  const take = (c: Club, origin: ClubPick["origin"], why: string) => { picks.push(clubPick(c, nextTerm(), origin, why)); used.add(c.id); };
+  if (mode === "notes") {
+    for (const line of lines.filter((l) => CLUB_LINE.test(l))) {
+      if (picks.length >= want) break;
+      const named = index.clubs.find((c) => clubNorm(c.name).length > 5 && clubNorm(line).includes(clubNorm(c.name)) && !used.has(c.id));
+      // Only the part about the club: "Join a UX club and look for a summer internship" -> "UX".
+      const clause = line.split(/,|;|\band\b/).find((part) => CLUB_LINE.test(part)) ?? line;
+      const topic = clause.replace(/\b(join|joining|a|an|the|club|clubs|organization|organizations|org|orgs|student|at some point|look for|consider|some)\b/gi, " ");
+      const c = named ?? bestClub(index, await index.rank(expand(topic)), topic, (x) => !used.has(x.id));
+      if (!c) continue;
+      take(c, "counselor", named ? "Your counselor named this club." : `Your counselor suggested ${/\ba ([\w ]{2,30}?) club\b/i.exec(line)?.[0] ?? "a club like this"}.`);
+      handled.add(line);
+    }
+  }
+  const query = [...p.interests.map((i) => INTEREST_WORDS[i] ?? ""), p.extra ?? "", p.major, mode === "interests" ? text : lines.filter((l) => !CLUB_LINE.test(l)).join(" ")].join(" ");
+  // Pasted interests are the student's own words: the first two suggestions come from them alone.
+  const own = mode === "interests" && words(text).length ? text : "";
+  const ownScores = own ? await index.rank(expand(own)) : null;
+  const scores = await index.rank(expand(query));
+  // ...as long as they match well (at least half the best match for them); weaker ones give way to the full profile.
+  const ownMin = ownScores ? Math.max(...ownScores) / 2 : 0;
+  while (picks.length < want) {
+    const useOwn = ownScores && picks.filter((x) => x.origin === "suggested").length < 2;
+    const c = (useOwn ? bestClub(index, ownScores, own, (x) => !used.has(x.id), ownMin) : undefined) ?? bestClub(index, scores, query, (x) => !used.has(x.id));
+    if (!c) break;
+    take(c, "suggested", clubReason(c, `${own} ${query}`, p));
+  }
+  return { picks, handled };
+}
+
 export async function buildRoadmap(
   { mode, text, profile: p }: { mode: Mode; text: string; profile: Profile },
   rank: Ranker, now: Date, cat: Catalog = defaultCatalog,
   reqs: { major?: Program | undefined; minor?: Program | undefined } = {},
+  clubIndex?: ClubIndex,
 ): Promise<RoadmapResponse> {
   const detected: Detected[] = mode === "notes" ? detectCodes(cat, text) : [];
   const query = queryOf(p, mode, text);
@@ -288,8 +364,14 @@ export async function buildRoadmap(
   });
 
   const lines = text.split("\n").map((l) => l.replace(/^[\s\-•*]+/, "").trim()).filter(Boolean);
+  const clubs = clubIndex ? await planClubs(clubIndex, p, mode, text, lines, semesters.map((t) => t.term)) : { picks: [], handled: new Set<string>() };
+  // Lines about clubs, events, internships go to Ask your advisor; a club the plan now holds is taken out of its line.
   const ask = mode === "notes"
-    ? lines.filter((l) => /\b(club|internship|event|workshop|organization|career fair)s?\b/i.test(l)).map((l) => ({ need: l.slice(0, 140), why: NOT_LISTED }))
+    ? lines.filter((l) => /\b(club|internship|event|workshop|organization|career fair)s?\b/i.test(l)).flatMap((l) => {
+      if (!clubs.handled.has(l)) return [{ need: l.slice(0, 140), why: NOT_LISTED }];
+      const rest = l.split(/,|;|\band\b/).filter((part) => !CLUB_LINE.test(part) && /\b(internship|event|workshop|career fair)s?\b/i.test(part)).map((x) => x.trim()).join(", ");
+      return rest ? [{ need: rest.slice(0, 140), why: NOT_LISTED }] : [];
+    })
     : [];
   ask.push(...reqAsk);
   // Required classes that didn't fit before graduation (or the 120 credits).
@@ -305,7 +387,7 @@ export async function buildRoadmap(
     : [...p.interests.filter((i) => INTEREST_WORDS[i]), ...words(text).slice(0, 4)];
   const plan: Plan = {
     profile_summary: `Built from your ${mode === "notes" ? "counselor's notes" : "interests"} and your ${p.major} major, planned through ${terms.at(-1) ?? p.gradTerm} at about ${loadOf(p)} credits a semester${p.avoid.length ? `, keeping ${p.avoid.map((a) => a.toLowerCase()).join(" and ")} to a minimum` : ""}.`,
-    suggestions, semesters, ask_advisor: ask,
+    suggestions, semesters, ask_advisor: ask, clubs: clubs.picks,
   };
   // Taken classes the counselor named go through checkPlan too, which moves them to Ask your advisor with the reason.
   const first = plan.semesters[0];
@@ -338,7 +420,9 @@ const afterGrad = (term: string, p: Profile): boolean => ORDER(p.gradTerm) >= 0 
 // allowed, lightest first, so none are lost. Returns the same plan when nothing needs to move.
 export function fitToGrad(plan: Plan, p: Profile): Plan {
   const late = plan.semesters.filter((t) => afterGrad(t.term, p));
-  if (!late.length) return plan;
+  const lateClubs = plan.clubs.filter((c) => afterGrad(c.term, p));
+  if (!late.length && !lateClubs.length) return plan;
+  if (!late.length) return { ...plan, clubs: moveClubsIn(plan.clubs, plan.semesters.map((t) => t.term), p) };
   const kept = plan.semesters.filter((t) => !afterGrad(t.term, p)).map((t) => ({ ...t, items: [...t.items] }));
   if (!kept.length) kept.push({ term: p.gradTerm, items: [] });
   for (const item of late.flatMap((t) => t.items)) {
@@ -346,7 +430,18 @@ export function fitToGrad(plan: Plan, p: Profile): Plan {
     const into = (regular.length ? regular : kept).reduce((a, b) => (creditsOf(b.items) <= creditsOf(a.items) ? b : a));
     into.items.push({ ...item, deadline: deadlineOf(into.term) });
   }
-  return sortTerms({ ...plan, semesters: kept });
+  return sortTerms({ ...plan, semesters: kept, clubs: moveClubsIn(plan.clubs, kept.map((t) => t.term), p) });
+}
+
+// Clubs planned after graduation move to the semesters left with the fewest clubs.
+function moveClubsIn(clubs: ClubPick[], terms: string[], p: Profile): ClubPick[] {
+  const allowed = terms.filter((t) => !afterGrad(t, p) && !t.startsWith("Summer"));
+  const out = clubs.filter((c) => !afterGrad(c.term, p));
+  for (const c of clubs.filter((x) => afterGrad(x.term, p))) {
+    const term = [...allowed].sort((a, b) => out.filter((x) => x.term === a).length - out.filter((x) => x.term === b).length || ORDER(a) - ORDER(b))[0];
+    if (term) out.push({ ...c, term });
+  }
+  return out;
 }
 
 // Moves a planned class to another semester (creating it if needed), with that semester's deadline.
@@ -361,7 +456,7 @@ export function moveClass(plan: Plan, code: string, term: string): Plan | null {
   return sortTerms({ ...plan, semesters });
 }
 
-const HELP = "I can change your plan with requests like \"add a photography class\", \"add STAT-S 303\", \"move STAT-S 300 to Fall 2027\", \"drop CSCI-C 200\", \"make spring lighter\", \"make fall heavier\", \"swap in an easier class\", or answer \"what should I take to become a data analyst?\", \"what is INFO-I 201?\", \"which semester is hardest?\", \"what do I take first?\", \"why these classes?\", \"how many credits?\", \"which GenEd areas are left?\" and \"can I graduate early?\"";
+const HELP = "I can change your plan with requests like \"add a photography class\", \"add STAT-S 303\", \"move STAT-S 300 to Fall 2027\", \"drop CSCI-C 200\", \"make spring lighter\", \"make fall heavier\", \"swap in an easier class\", \"find a club for photography\", or answer \"what should I take to become a data analyst?\", \"what is INFO-I 201?\", \"which semester is hardest?\", \"what do I take first?\", \"why these classes?\", \"how many credits?\", \"which GenEd areas are left?\" and \"can I graduate early?\"";
 const GRAD_LIMIT = (term: string, p: Profile) => `${term} is after you graduate in ${p.gradTerm}. Pick a semester up to ${p.gradTerm}, or change your graduation term in Your answers.`;
 // Codes named in the last assistant reply, so "add the second one" or "add it" works after a suggestion.
 const ORDINAL: Record<string, number> = { first: 0, "1st": 0, second: 1, "2nd": 1, third: 2, "3rd": 2 };
@@ -377,7 +472,7 @@ const describeCourse = (c: Course): string => {
   return `${c.code} ${c.title.toLowerCase()}: ${c.credits} credits${g.length ? `, counts for ${g.join(" and ")}` : ""}${c.offered ? `, offered ${c.offered}` : ""}.${desc ? `\n${desc.length > 320 ? `${desc.slice(0, 320).replace(/\s+\S*$/, "")}…` : desc}` : " The catalog has no description for it; check iGPS for details."}`;
 };
 
-export async function replyToChat(r: ChatRequest, rank: Ranker, now: Date, cat: Catalog = defaultCatalog): Promise<ChatResponse> {
+export async function replyToChat(r: ChatRequest, rank: Ranker, now: Date, cat: Catalog = defaultCatalog, clubIndex?: ClubIndex): Promise<ChatResponse> {
   const { message: m, plan, profile: p } = r;
   const all = plan.semesters.flatMap((t) => t.items);
   const named = parseCodes(m);
@@ -389,6 +484,28 @@ export async function replyToChat(r: ChatRequest, rank: Ranker, now: Date, cat: 
 
   if (/^\s*(hi|hey|hello|yo|thanks|thank you|thx|ok|okay|cool)\b[\s!.?]*$/i.test(m)) {
     return say(/thank|thx/i.test(m) ? "Happy to help. Ask me anything else about your plan." : `Hi! ${HELP}`);
+  }
+
+  // Clubs: drop one by name, list them, or find and add one on a topic.
+  const namedClub = plan.clubs.find((c) => clubNorm(m).includes(clubNorm(c.name)));
+  if (namedClub && /\b(drop|remove|delete|cut|take out|get rid|quit|leave)\b/i.test(m)) {
+    return say(`Removed ${namedClub.name} from your clubs.`, { ...plan, clubs: plan.clubs.filter((c) => c.id !== namedClub.id) });
+  }
+  if (CLUB_LINE.test(m) && !/\b(internships?|career fair|jobs?)\b/i.test(m)) {
+    if (/\b(what|which|list|show)\b.*\b(my|in my|plan)\b/i.test(m) || /^\s*(my )?clubs\??\s*$/i.test(m)) {
+      return say(plan.clubs.length ? plan.clubs.map((c) => `${c.term}: ${c.name}`).join("\n") : `No clubs in this plan yet. Try "find a club for photography".`);
+    }
+    if (!clubIndex) return say("Clubs are still loading. Try again in a moment.");
+    const topic = m.replace(/\b(add|find|join|suggest|recommend|want|need|a|an|the|club|clubs|organization|organizations|org|orgs|for|about|on|me|please|can you|could you|i'd like|in|to|my|plan)\b/gi, " ")
+      .replace(SEASON, " ");
+    if (!words(expand(topic)).length) return say(`What should the club be about? Try "find a club for photography".`);
+    const taken = new Set(plan.clubs.map((c) => c.id));
+    const c = bestClub(clubIndex, await clubIndex.rank(expand(topic)), topic, (x) => !taken.has(x.id));
+    if (!c) return say("I couldn't find a club for that. Try other words, or browse beINvolved.");
+    const slots = plan.semesters.map((t) => t.term).filter((t) => !t.startsWith("Summer") && !afterGrad(t, p));
+    const into = term ?? [...slots].sort((a, b) => plan.clubs.filter((x) => x.term === a).length - plan.clubs.filter((x) => x.term === b).length || ORDER(a) - ORDER(b))[0] ?? "";
+    if (afterGrad(into, p)) return say(GRAD_LIMIT(into, p));
+    return say(`Added ${c.name} to your clubs for ${into}. ${c.summary}`, { ...plan, clubs: [...plan.clubs, clubPick(c, into, "suggested", clubReason(c, topic, p))] });
   }
 
   if (known && !codes.includes(known.code) && /\b(what|tell|about|describe|cover|info|learn)\b/i.test(m) && !/\b(add|put|take it)\b/i.test(m)) {
@@ -445,7 +562,7 @@ export async function replyToChat(r: ChatRequest, rank: Ranker, now: Date, cat: 
     const upper = all.filter((i) => level(i.code) >= 300).length;
     return say(`${over.length ? `${over.map((t) => `${t.term} (${creditsOf(t.items)} cr)`).join(", ")} ${over.length === 1 ? "is" : "are"} above your ${target}-credit target. ` : `Every semester is at or under your ${target}-credit target. `}${upper} of ${all.length} classes are 300-level or higher. Say "make it lighter" or "swap in an easier class" to ease it.`);
   }
-  if (/\b(internships?|clubs?|jobs? fair|study abroad|research position|professor|rate ?my|scholarship)/i.test(m)) {
+  if (/\b(internships?|jobs? fair|career fair|study abroad|research position|professor|rate ?my|scholarship)/i.test(m)) {
     return say(`${NOT_LISTED} IU's career services and your advisor can help with that. I can add classes that build toward it: try "what should I take to become a UX designer?"`);
   }
   if (/\b(minor|double major|second major|switch(ing)? major|change (my )?major)\b/i.test(m)) {
@@ -571,7 +688,7 @@ export function planFromPicks(picks: string[], base: { plan: Plan; detected: Det
   }
   const plan: Plan = {
     profile_summary: `Your own roadmap: ${picks.length} ${picks.length === 1 ? "class" : "classes"} you picked on your course map, through ${terms.at(-1) ?? p.gradTerm}.`,
-    suggestions: base.plan.suggestions, semesters, ask_advisor: base.plan.ask_advisor,
+    suggestions: base.plan.suggestions, semesters, ask_advisor: base.plan.ask_advisor, clubs: base.plan.clubs,
   };
   return checkPlan(cat, plan, base.detected, base.mode, p.taken);
 }

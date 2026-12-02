@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ClubPickSchema } from "./clubs.ts";
 
 // Single source of truth for data shapes shared by web/ and server/.
 
@@ -78,6 +79,7 @@ export const PlanSchema = z.object({
   suggestions: z.array(z.string()).catch([]),
   semesters: z.array(z.object({ term: str, items: z.array(PlanItemSchema).catch([]) })).catch([]),
   ask_advisor: z.array(AdvisorItemSchema).catch([]),
+  clubs: z.array(ClubPickSchema).catch([]), // roadmaps saved before clubs existed have none
 });
 export type Plan = z.infer<typeof PlanSchema>;
 

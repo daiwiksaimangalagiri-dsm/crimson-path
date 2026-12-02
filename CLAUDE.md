@@ -2,7 +2,7 @@
 
 crimson-path: CrimsonPath, a career roadmap prototype for IU Bloomington students. It turns a quiz, classes taken, and counselor notes or interests into a checked semester-by-semester plan. By default a free rules planner runs in the browser (no API key); the Claude planner is optional and local only. Live at https://daiwiksaimangalagiri-dsm.github.io/crimson-path/. It's a prototype: build the smallest thing that meets the spec.
 
-- Specs in `openspec/changes/rebuild-crimsonpath-prototype/`, `openspec/changes/free-rules-planner/` and `openspec/changes/degree-requirements/`. `web/` (Vite + React 19 + TS, UI and app shell), `server/` (Node 24 `http`, runs `.ts` directly, optional Claude planner), `shared/` (zod schemas, catalog, free planner rules, plan checks, data files). `shared/` is the single source of truth for types and contracts.
+- Specs in `openspec/changes/rebuild-crimsonpath-prototype/`, `openspec/changes/free-rules-planner/`, `openspec/changes/degree-requirements/` and `openspec/changes/student-clubs/`. `web/` (Vite + React 19 + TS, UI and app shell), `server/` (Node 24 `http`, runs `.ts` directly, optional Claude planner), `shared/` (zod schemas, catalog, free planner rules, plan checks, data files). `shared/` is the single source of truth for types and contracts.
 - `.research/`: the original claude.ai app, course data and chat log. Local only, gitignored, read-only reference.
 - `docs/setup.md`: the handoff guide. Every tool, install, secret and data source.
 - `.claude/agents/lead.md`: lead persona. `claude --agent lead` runs a change's tasks and pushes each milestone.
@@ -73,6 +73,7 @@ Every change runs through the project's check, test and build commands. A task i
 | Spec | `openspec validate --all --strict` |
 | Course vectors after `courses.json` changes | `node scripts/collect/vectors.ts` |
 | Degree requirements after a new bulletin year (Mac only) | `node scripts/collect/requirements.ts` |
+| Clubs from beINvolved | `node scripts/collect/clubs.ts` |
 
 - Write the failing test first. Watch it fail for the right reason, then make it pass.
 - Run the checks after every meaningful edit, not once at the end.
@@ -170,6 +171,7 @@ Request path: none by default. The free planner runs in the browser (`web/api.ts
 | What the prototype must do | `specs/` in each change under `openspec/changes/` |
 | Planner rules (build, chat, course map picks) | `shared/rules.ts` |
 | Degree requirements: data, matching, status | `web/public/requirements.json` (generated), `shared/requirements.ts`, collector `scripts/collect/requirements.ts` |
+| Clubs: data, matching, display | `web/public/clubs.json` (generated), `shared/clubs.ts`, `planClubs` in `shared/rules.ts`, `ClubList` in `web/Planner.tsx` |
 | App shell, views, details panel | `web/Planner.tsx` |
 | Course map | `web/CourseMap.tsx` |
 | Quiz and classes taken | `web/Intake.tsx` |

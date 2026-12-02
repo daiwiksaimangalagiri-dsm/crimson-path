@@ -5,6 +5,8 @@ import { buildRoadmap, fitToGrad, loadOf, planFromPicks, relatedClasses, replyTo
 import type { Plan, Profile } from "./schemas.ts";
 import reqFile from "../web/public/requirements.json" with { type: "json" };
 import { RequirementsSchema, type Program } from "./requirements.ts";
+import clubsFile from "../web/public/clubs.json" with { type: "json" };
+import { clubKeywordRanker, ClubsFileSchema } from "./clubs.ts";
 
 const now = new Date("2026-11-28T12:00:00");
 const rank = keywordRanker(catalog);
@@ -90,6 +92,43 @@ describe("free planner", () => {
     }
     // Written requirements go to Ask your advisor.
     expect(plan.ask_advisor.some((a) => /minor, certificate, or additional degree/i.test(`${a.need} ${a.why}`))).toBe(true);
+  });
+
+  it("suggests clubs: the counselor's first, two then one a semester, and handles them in chat", async () => {
+    const list = ClubsFileSchema.parse(clubsFile).clubs;
+    const clubs = { clubs: list, rank: clubKeywordRanker(list) };
+    const { plan, detected } = await buildRoadmap({ mode: "notes", text: NOTES, profile }, rank, now, catalog, {}, clubs);
+    const terms = plan.semesters.map((t) => t.term);
+    expect(plan.clubs.filter((c) => c.term === terms[0])).toHaveLength(2);
+    for (const t of terms.slice(1)) expect(plan.clubs.filter((c) => c.term === t)).toHaveLength(1);
+    expect(new Set(plan.clubs.map((c) => c.id)).size).toBe(plan.clubs.length);
+    const first = plan.clubs[0];
+    expect(first?.origin).toBe("counselor");
+    expect(first?.why).toMatch(/counselor/i);
+    expect(plan.ask_advisor.some((a) => /UX club/.test(a.need))).toBe(false); // the club line is handled
+    expect(plan.ask_advisor.some((a) => /internship/.test(a.need))).toBe(true); // internships still go to the advisor
+
+    const hobby = await buildRoadmap({ mode: "interests", text: "I love photography and taking pictures", profile }, rank, now, catalog, {}, clubs);
+    expect(hobby.plan.clubs.some((c) => /photo/i.test(c.name))).toBe(true);
+
+    const ask = (message: string, pl: Plan = plan) => replyToChat({ message, profile, mode: "notes", text: NOTES, detected, plan: pl, history: [] }, rank, now, catalog, clubs);
+    const added = await ask("add a club for photography in fall 2027");
+    const photo = added.plan?.clubs.find((c) => /photo/i.test(c.name) && c.term === "Fall 2027");
+    expect(photo).toBeDefined();
+    const dropped = await ask(`drop ${photo?.name ?? ""}`, added.plan ?? plan);
+    expect(dropped.plan?.clubs.some((c) => c.id === photo?.id)).toBe(false);
+    expect((await ask("what clubs are in my plan?")).reply).toContain(first?.name ?? "?");
+    expect((await ask("where can I find an internship?")).reply).toMatch(/career services/);
+  });
+
+  it("keeps clubs within graduation and through the course map", async () => {
+    const list = ClubsFileSchema.parse(clubsFile).clubs;
+    const { plan, detected } = await buildRoadmap({ mode: "notes", text: NOTES, profile }, rank, now, catalog, {}, { clubs: list, rank: clubKeywordRanker(list) });
+    const short = fitToGrad(plan, { ...profile, gradTerm: "Spring 2028" });
+    expect(short.clubs.every((c) => ["Spring 2027", "Fall 2027", "Spring 2028"].includes(c.term))).toBe(true);
+    expect(short.clubs).toHaveLength(plan.clubs.length);
+    const picked = planFromPicks(items(plan).slice(0, 3).map((i) => i.code), { plan, detected, mode: "notes" }, profile, now);
+    expect(picked.clubs).toEqual(plan.clubs);
   });
 
   it("keeps department picks for majors without collected requirements", async () => {

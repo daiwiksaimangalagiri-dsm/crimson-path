@@ -1,0 +1,17 @@
+# Tasks
+
+## 1. Club data
+
+- [x] 1.1 Add `shared/clubs.ts` (club and club-pick schemas, logo URL, initials, keyword ranker) with `shared/clubs.test.ts`, and `scripts/collect/clubs.ts` writing `web/public/clubs.json` and `web/public/club-vectors.bin`. Verify the count against the listing, a few clubs against the lead's PDF, and `npm run check`
+
+## 2. Plan with clubs
+
+- [x] 2.1 Add `Plan.clubs`; plan clubs in `buildRoadmap` (counselor clubs first, two then one per semester), keep them through the course map and the graduation trim, and handle clubs in chat. Verify `shared/rules.test.ts` with the spec scenarios
+
+## 3. Show clubs
+
+- [x] 3.1 Load clubs and the club ranker in the browser; show clubs per semester and in a Progress section with logos or initials and beINvolved links. Verify `web/roadmap.test.tsx`, `npm run e2e`, screenshots at 375px and 1280px in light and dark, and a live roadmap in Chrome
+
+## 4. Finish
+
+- [x] 4.1 Document the source and `node scripts/collect/clubs.ts` in `docs/setup.md` and CLAUDE.md. Verify all checks and the build

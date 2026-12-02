@@ -19,11 +19,11 @@
 
 ## 4. Plan with requirements
 
-- [ ] 4.1 Replace the "two major classes" step in `buildRoadmap` with required groups (skip met groups, choose-n honored, spread over semesters, level cap, overflow to Ask your advisor, text groups to Ask your advisor), and minor groups after interests. Unmatched programs keep today's path. Verify `shared/rules.test.ts` with the four planner scenarios in the spec, and that existing rule tests still pass
+- [x] 4.1 Replace the "two major classes" step in `buildRoadmap` with required groups (skip met groups, choose-n honored, spread over semesters, level cap, overflow to Ask your advisor, text groups to Ask your advisor), and minor groups after interests. Unmatched programs keep today's path. Verify `shared/rules.test.ts` with the four planner scenarios in the spec, and that existing rule tests still pass
 
 ## 5. Progress view
 
-- [ ] 5.1 Add "Major requirements" and "Minor requirements" sections to Progress with status, semester, missing-from-catalog courses, advisor-check text, source link and bulletin year; unmatched programs show the not-in-CrimsonPath note. Verify `web/roadmap.test.tsx` for the mixed-status scenario, `npm run e2e`, and screenshots at 375px and 1280px in light and dark
+- [x] 5.1 Add "Major requirements" and "Minor requirements" sections to Progress with status, semester, missing-from-catalog courses, advisor-check text, source link and bulletin year; unmatched programs show the not-in-CrimsonPath note. Verify `web/roadmap.test.tsx` for the mixed-status scenario, `npm run e2e`, and screenshots at 375px and 1280px in light and dark
 
 ## 6. Finish
 

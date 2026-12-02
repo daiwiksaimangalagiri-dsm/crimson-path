@@ -5,6 +5,7 @@ import programDepts from "./data/program-depts.json" with { type: "json" };
 import { catalog as defaultCatalog, detectCodes, firstNum, GENED_AREAS, genedOf, level, norm, parseCodes, type Catalog } from "./catalog.ts";
 import { courseText, dept, type Ranker, words } from "./match.ts";
 import { checkPlan } from "./plan.ts";
+import { candidates, statusOf, type Program } from "./requirements.ts";
 import { upcomingTerms } from "./programs.ts";
 import type { ChatRequest, ChatResponse, Course, Detected, Mode, Plan, PlanItem, Profile, RoadmapResponse } from "./schemas.ts";
 
@@ -82,9 +83,10 @@ const deadlineOf = (term: string): string => {
 };
 
 // The level cap for a term: 100–200 level until the student's junior year.
-const maxLevelFor = (p: Profile, termIndex: number, terms: string[]): number => {
+// Required classes may start a year earlier, from sophomore year, so a degree's upper-level requirements fit.
+const maxLevelFor = (p: Profile, termIndex: number, terms: string[], fromYear = 2): number => {
   const regular = terms.slice(0, termIndex).filter((t) => !t.startsWith("Summer")).length;
-  return Math.max(YEARS.indexOf(p.year), 0) + Math.floor(regular / 2) >= 2 ? 499 : 299;
+  return Math.max(YEARS.indexOf(p.year), 0) + Math.floor(regular / 2) >= fromYear ? 499 : 299;
 };
 
 const queryOf = (p: Profile, mode: Mode, text: string): string => [
@@ -147,9 +149,46 @@ const itemOf = (c: Course, origin: "counselor" | "suggested", term: string, reas
   type: "class", origin, name: c.title, code: c.code, deadline: deadlineOf(term), reason, fit, credits: c.credits, offered: c.offered, gened: genedOf(c),
 });
 
+// The courses still needed for a program, best match first within each group: each "all" group's courses, and for
+// "n courses" or "n credit hours" groups as many as are left, by interest score with lower levels first.
+// Groups already met by taken or counselor classes are skipped; written requirements and missing courses go to `ask`.
+function requiredQueue(prog: Program, ctx: Ctx, counselor: string[], label: string, ask: Plan["ask_advisor"]): { course: Course; why: string }[] {
+  const queue: { course: Course; why: string; order: number }[] = [];
+  const status = statusOf(prog, ctx.p.taken, counselor.map((code) => ({ code, term: "" })), ctx.cat);
+  for (const [order, st] of status.entries()) {
+    const g = st.group;
+    if (st.state === "advisor") { ask.push({ need: `${label}: ${g.title}`.slice(0, 140), why: g.text && g.text !== g.title ? g.text : "The bulletin states this in words, not as a course list. Ask your advisor how to meet it." }); continue; }
+    if (st.left <= 0) continue;
+    if (g.need.kind === "all" && g.missing.length) ask.push({ need: `${label}: ${g.missing.join(", ")}`, why: `Required (${g.title}), but not in CrimsonPath's catalog. Check iGPS for when it's offered.` });
+    // Courses already counted (taken, or named by the counselor) aren't queued again.
+    const counted = new Set([...st.used, ...counselor].map(norm));
+    const ok = (c: Course) => pool.has(c.code) && !counted.has(norm(c.code)) && !ctx.taken.has(norm(c.code)) && !ctx.inPlan.has(norm(c.code))
+      && !queue.some((q) => q.course.code === c.code) && (ctx.p.honors === "Yes" || !HONORS.test(c.title)) && firstNum(c.credits) >= 1;
+    const pool = new Set(candidates(g, ctx.cat).map((c) => c.code));
+    if (g.need.kind === "all") {
+      // Every listed course that's still needed, in the bulletin's order.
+      for (const code of g.courses) { const c = ctx.cat.byCode.get(norm(code))?.[0]; if (c && ok(c)) queue.push({ course: c, why: `Required for your ${label}: ${g.title}.`, order }); }
+      continue;
+    }
+    let left = st.left;
+    while (left > 0) {
+      // In a choice, prefer fixed-credit classes the student didn't ask to avoid; variable credit ("1–9") counts as its minimum.
+      const choice = g.need.kind === "courses" || g.need.kind === "credits";
+      const c = (choice ? best(ctx, (x) => ok(x) && !avoids(ctx.p, x) && !x.credits.includes("–"), true) : undefined) ?? best(ctx, ok, true);
+      if (!c) break;
+      queue.push({ course: c, why: `Required for your ${label}: ${g.title}.`, order });
+      left -= g.need.kind === "credits" ? firstNum(c.credits) : 1;
+    }
+  }
+  // 100–200 level first; then the bulletin's order, which puts foundations (Kelley's I-Core) before the major courses that follow them.
+  const tier = (c: Course) => (level(c.code) < 300 ? 0 : 1);
+  return queue.sort((a, b) => tier(a.course) - tier(b.course) || a.order - b.order || level(a.course.code) - level(b.course.code));
+}
+
 export async function buildRoadmap(
   { mode, text, profile: p }: { mode: Mode; text: string; profile: Profile },
   rank: Ranker, now: Date, cat: Catalog = defaultCatalog,
+  reqs: { major?: Program | undefined; minor?: Program | undefined } = {},
 ): Promise<RoadmapResponse> {
   const detected: Detected[] = mode === "notes" ? detectCodes(cat, text) : [];
   const query = queryOf(p, mode, text);
@@ -162,6 +201,11 @@ export async function buildRoadmap(
   const counselor = detected.flatMap((d) => (d.status === "found" && d.course ? [d.course.code] : []));
   const takenNamed: Course[] = [];
   let credits = creditsEarned(p, cat);
+  // Required classes from the bulletin, when the major (or minor) has collected requirements.
+  const reqAsk: Plan["ask_advisor"] = [];
+  const majorQueue = reqs.major ? requiredQueue(reqs.major, ctx, counselor, `${p.major} major`, reqAsk) : null;
+  const minorQueue = reqs.minor && p.minor ? requiredQueue(reqs.minor, ctx, counselor, `${p.minor} minor`, reqAsk) : null;
+  const queueCredits = (q: { course: Course }[]) => q.reduce((a, x) => a + firstNum(x.course.credits), 0);
 
   const semesters = terms.map((term, i) => {
     const items: PlanItem[] = [];
@@ -188,8 +232,28 @@ export async function buildRoadmap(
       if (c && ctx.taken.has(norm(c.code))) { takenNamed.push(c); continue; }
       add(c, "counselor", "Your counselor named this class.");
     }
-    // 2. Two major classes, lowest level first.
-    for (let n = 0; n < 2; n++) add(pickIn(majorDepts), "suggested", `Builds your ${p.major} major.`);
+    // Takes required classes from a queue, lowest level first, up to `share` credits (or the room left), within the level cap.
+    const takeRequired = (queue: { course: Course; why: string }[] | null, share: number): boolean => {
+      let took = false;
+      let used = 0;
+      for (let k = 0; queue && k < queue.length && used < share;) {
+        const q = queue[k];
+        if (!q) break;
+        const cr = firstNum(q.course.credits);
+        if (level(q.course.code) > maxLevelFor(p, i, terms, 1) || cr > room() || ctx.inPlan.has(norm(q.course.code))) { k++; continue; }
+        queue.splice(k, 1);
+        add(q.course, "suggested", q.why);
+        used += cr;
+        took = true;
+      }
+      return took;
+    };
+    const termsLeft = terms.length - i;
+    // 2. The major: required classes, spread so all of them fit by graduation; otherwise two classes from its departments.
+    if (majorQueue) takeRequired(majorQueue, Math.ceil(queueCredits(majorQueue) / termsLeft));
+    // The minor's required classes get their share next, so a full major doesn't push the whole minor past graduation.
+    if (minorQueue) takeRequired(minorQueue, Math.ceil(queueCredits(minorQueue) / termsLeft));
+    else for (let n = 0; n < 2; n++) add(pickIn(majorDepts), "suggested", `Builds your ${p.major} major.`);
     // 3. Classes for GenEd areas not covered yet, spread over the semesters left so every area fits before graduation.
     const gapsLeft = GENED_AREAS.filter((a) => !covered.has(a)).length;
     const tried = new Set<string>(); // areas with no class that fits this semester; they're tried again next semester
@@ -208,17 +272,18 @@ export async function buildRoadmap(
       const c = best(ctx, eligible(ctx, maxLevel, room()));
       return add(c, "suggested", c ? interestReason(c, p, mode, text) : "");
     };
+    // Required minor classes come before the optional interest class.
     if (query) interest();
-    // 5. One minor class.
-    if (minorDepts.length) add(pickIn(minorDepts), "suggested", `Counts toward your ${p.minor} minor.`);
+    // 5. Without collected minor requirements: one class from the minor's departments.
+    if (!minorQueue && minorDepts.length) add(pickIn(minorDepts), "suggested", `Counts toward your ${p.minor} minor.`);
     // 5b. Med, law or grad school: a research class in each of the last two semesters, before filler takes the room.
     // "Last two" means near the end of the credits too: credit brought in can finish the degree before the graduation term.
     if (RESEARCH_GOALS.has(p.goal) && (i >= terms.length - 2 || DEGREE_CREDITS - credits <= 2 * loadOf(p))) {
       add(best(ctx, (c) => /research|methods/i.test(c.title) && eligible(ctx, 499, Math.min(4, DEGREE_CREDITS - credits))(c)), "suggested", `Research experience helps ${p.goal.toLowerCase().replace(/ \(.*\)/, "")} applications.`);
     }
     // 6. Fill the rest of the load: major first, then interests.
-    while (room() >= 1 && (add(pickIn(majorDepts), "suggested", `Builds your ${p.major} major.`)
-      || interest()));
+    while (room() >= 1 && ((majorQueue ? takeRequired(majorQueue, 1) : add(pickIn(majorDepts), "suggested", `Builds your ${p.major} major.`))
+      || takeRequired(minorQueue, 1) || interest()));
     return { term, items };
   });
 
@@ -226,6 +291,11 @@ export async function buildRoadmap(
   const ask = mode === "notes"
     ? lines.filter((l) => /\b(club|internship|event|workshop|organization|career fair)s?\b/i.test(l)).map((l) => ({ need: l.slice(0, 140), why: NOT_LISTED }))
     : [];
+  ask.push(...reqAsk);
+  // Required classes that didn't fit before graduation (or the 120 credits).
+  for (const [queue, label] of [[majorQueue, `${p.major} major`], [minorQueue, `${p.minor} minor`]] as const) {
+    if (queue?.length) ask.push({ need: `${label}: ${queue.map((q) => q.course.code).join(", ")}`.slice(0, 300), why: "Required, but they didn't fit before graduation at your credit load. Ask your advisor about heavier semesters, summer classes or a later graduation term." });
+  }
   for (const d of detected) {
     if (d.status === "similar") ask.push({ need: d.mentioned, why: `The catalog has more than one class like this (${[...new Set((d.candidates ?? []).map((c) => c.code))].join(", ")}). Ask your counselor which one they meant.` });
   }

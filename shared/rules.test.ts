@@ -3,6 +3,8 @@ import { catalog, firstNum, genedOf, level } from "./catalog.ts";
 import { keywordRanker } from "./match.ts";
 import { buildRoadmap, fitToGrad, loadOf, planFromPicks, relatedClasses, replyToChat } from "./rules.ts";
 import type { Plan, Profile } from "./schemas.ts";
+import reqFile from "../web/public/requirements.json" with { type: "json" };
+import { RequirementsSchema, type Program } from "./requirements.ts";
 
 const now = new Date("2026-11-28T12:00:00");
 const rank = keywordRanker(catalog);
@@ -56,6 +58,37 @@ describe("free planner", () => {
     expect(items(plan).some((i) => /photograph|sport/i.test(i.name))).toBe(true);
     // GenEd areas the student still needs are exempt; everything else skips math- and coding-heavy titles.
     expect(items(plan).filter((i) => !i.reason.startsWith("Covers")).some((i) => /calculus|programming/i.test(i.name))).toBe(false);
+  });
+
+  it("plans the major's required classes first, honoring choose-one and classes taken", async () => {
+    const reqs = RequirementsSchema.parse(reqFile);
+    const info = reqs.programs.find((x) => x.id === "LUDDY-INFO");
+    expect(info).toBeDefined();
+    const p = { ...profile, minor: undefined, taken: [] };
+    const { plan } = await buildRoadmap({ mode: "interests", text: "I like design and games", profile: p }, rank, now, catalog, { major: info });
+    const codes = items(plan).map((i) => i.code);
+    for (const c of ["INFO-I 101", "INFO-I 201", "INFO-I 210", "INFO-I 211"]) expect(codes).toContain(c);
+    expect(codes.filter((c) => ["INFO-I 202", "INFO-I 222"].includes(c))).toHaveLength(1); // one of, not all
+    // Within a semester, required classes come before interest classes.
+    for (const t of plan.semesters) {
+      const kinds = t.items.filter((i) => i.origin === "suggested").map((i) => /^Required for your/.test(i.reason));
+      expect(kinds.indexOf(false) === -1 || kinds.lastIndexOf(true) < kinds.indexOf(false)).toBe(true);
+    }
+    // Already taken: INFO-I 101 isn't planned again.
+    const again = await buildRoadmap({ mode: "interests", text: "design", profile: { ...p, taken: ["INFO-I 101"] } }, rank, now, catalog, { major: info });
+    expect(items(again.plan).map((i) => i.code)).not.toContain("INFO-I 101");
+    // Too little time: a senior graduating next term gets what fits, and the rest under Ask your advisor.
+    const rush = await buildRoadmap({ mode: "interests", text: "design", profile: { ...p, year: "Senior", gradTerm: "Spring 2027" } }, rank, now, catalog, { major: info });
+    expect(rush.plan.semesters).toHaveLength(1);
+    expect(rush.plan.ask_advisor.some((a) => /didn't fit before graduation/.test(a.why))).toBe(true);
+    // Written requirements go to Ask your advisor.
+    expect(plan.ask_advisor.some((a) => /minor, certificate, or additional degree/i.test(`${a.need} ${a.why}`))).toBe(true);
+  });
+
+  it("keeps department picks for majors without collected requirements", async () => {
+    const none: Program | undefined = undefined;
+    const { plan } = await buildRoadmap({ mode: "notes", text: NOTES, profile }, rank, now, catalog, { major: none });
+    expect(items(plan).some((i) => /Builds your Informatics major/.test(i.reason))).toBe(true);
   });
 
   it("answers and changes the plan from chat phrases", async () => {

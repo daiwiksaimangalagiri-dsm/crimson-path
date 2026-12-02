@@ -1,13 +1,18 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { catalog } from "../shared/catalog.ts";
 import { keywordRanker } from "../shared/match.ts";
 import { PlanSchema } from "../shared/schemas.ts";
 import { nextDeadline, Planner } from "./Planner.tsx";
+import reqFile from "./public/requirements.json" with { type: "json" };
 
 // The meaning model isn't loaded in tests; keyword matching stands in for it.
 vi.mock("./semantic.ts", () => ({ getRanker: () => Promise.resolve(keywordRanker(catalog)) }));
+// requirements.json is a static file the browser fetches; tests serve the real one.
+vi.stubGlobal("fetch", (url: string) => url.endsWith("requirements.json")
+  ? Promise.resolve(new Response(JSON.stringify(reqFile)))
+  : Promise.reject(new Error(`Unexpected fetch in tests: ${url}`)));
 
 const profile = { year: "Junior", school: "Luddy School of Informatics, Computing, and Engineering", major: "Informatics", gradTerm: "Spring 2028", summer: ["Internship or job"], interests: ["UX & design"], goal: "A full-time job", credits: "14–15 (typical)", learn: ["Hands-on projects"], priorCredits: "None", genedDone: [], language: "Spanish", avoid: [], honors: "No", time: "5–10", taken: [], takenOther: [] };
 const plan = PlanSchema.parse({ profile_summary: "Tailored.", suggestions: [], ask_advisor: [], semesters: [
@@ -46,6 +51,31 @@ describe("roadmap", () => {
     expect(screen.getByRole("tabpanel", { name: /Fall 2027/ }).textContent).toContain("INFO-I 201");
     click(/^Progress/);
     expect(screen.getByText("INFO-H 400")).toBeTruthy(); // not in the catalog, so Ask your advisor
+  });
+
+  it("shows each major requirement as met, planned or open under Progress", async () => {
+    render(<Planner profile={{ ...profile, taken: ["INFO-I 101"] }} onRetake={vi.fn()} onEditTaken={vi.fn()} />);
+    click("Try sample notes");
+    click(/^Build my roadmap/);
+    await screen.findByRole("textbox", { name: "Roadmap name" });
+    click(/^Progress/);
+    const section = await screen.findByRole("region", { name: "Major requirements" });
+    // INFO-I 101 and 201 are in one core requirement: it lists the taken class and the planned one with its semester.
+    const core = within(section).getAllByRole("listitem").find((li) => /All of INFO-I 101/.test(li.textContent ?? ""));
+    expect(core?.textContent).toMatch(/Taken: INFO-I 101/);
+    expect(core?.textContent).toMatch(/Planned: INFO-I 201 \(Spring 2027\)/);
+    expect(section.textContent).toMatch(/Planned: PHIL-P 141 \(Spring 2027\)/); // a choose-one requirement planned
+    expect(section.textContent).toMatch(/Check with your advisor/);
+    expect(within(section).getByRole("link", { name: /2026–27 bulletin/ })).toBeTruthy();
+  });
+
+  it("says when a major's requirements aren't in CrimsonPath yet", async () => {
+    render(<Planner profile={{ ...profile, major: "Robotics" }} onRetake={vi.fn()} onEditTaken={vi.fn()} />);
+    click("Try sample notes");
+    click(/^Build my roadmap/);
+    await screen.findByRole("textbox", { name: "Roadmap name" });
+    click(/^Progress/);
+    expect((await screen.findByRole("region", { name: "Major requirements" })).textContent).toMatch(/Robotics requirements aren't in CrimsonPath yet/);
   });
 
   it("collapses the counselor's suggestions under Progress, dated, until revealed", async () => {

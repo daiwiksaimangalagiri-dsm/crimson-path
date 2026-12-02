@@ -2,7 +2,8 @@
 // matched to the quiz's majors and minors, and checked against a student's taken and planned classes.
 import { z } from "zod";
 import { firstNum, level, norm, type Catalog } from "./catalog.ts";
-import type { Course } from "./schemas.ts";
+import programsFile from "./data/programs.json" with { type: "json" };
+import type { Course, Profile } from "./schemas.ts";
 
 // A requirement group. "all": every listed course. "courses"/"credits": n courses or credit hours from the list.
 // "text": a requirement the bulletin states in words with no course list; an advisor checks it.
@@ -101,4 +102,15 @@ export function statusOf(p: Program, taken: string[], planned: { code: string; t
     const terms = [...new Set(chosen.flatMap((c) => when.get(c.code) ?? []))];
     return { group, state, terms, used: chosen.map((c) => c.code), left: Math.max(target - size(chosen), 0) };
   });
+}
+
+export type Requirements = z.infer<typeof RequirementsSchema>;
+
+// The collected programs for a student's quiz major and minor (undefined where CrimsonPath has none).
+export function programsFor(reqs: Requirements, p: Profile): { major: Program | undefined; minor: Program | undefined } {
+  const degrees = programsFile.majors.find((m) => m.name === p.major)?.degrees ?? [];
+  return {
+    major: matchProgram(reqs.programs, p.major, "major", degrees, reqs.overrides),
+    minor: p.minor ? matchProgram(reqs.programs, p.minor, "minor", [], reqs.overrides) : undefined,
+  };
 }

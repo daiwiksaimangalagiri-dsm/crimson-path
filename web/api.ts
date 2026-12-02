@@ -4,6 +4,7 @@ import {
   type ChatRequest, type ChatResponse, type Profile, type RoadmapRequest, type RoadmapResponse, type SavedRoadmap,
 } from "../shared/schemas.ts";
 import { buildRoadmap, replyToChat } from "../shared/rules.ts";
+import { programsFor, RequirementsSchema, type Requirements } from "../shared/requirements.ts";
 import { getRanker } from "./semantic.ts";
 
 async function call<T>(path: string, body: unknown, schema: z.ZodType<T>): Promise<T> {
@@ -24,8 +25,21 @@ async function call<T>(path: string, body: unknown, schema: z.ZodType<T>): Promi
 // The free planner runs in the browser. Set VITE_PLANNER=claude (with the server and an API key) to use Claude instead.
 const useClaude = import.meta.env.VITE_PLANNER === "claude";
 
+// Degree requirements (web/public/requirements.json, too big to bundle) load once, the first time they're needed.
+let requirements: Promise<Requirements> | null = null;
+export function getRequirements(): Promise<Requirements> {
+  requirements ??= fetch(`${import.meta.env.BASE_URL}requirements.json`)
+    .then(async (res) => {
+      if (!res.ok) throw new Error(`Degree requirements didn't load (requirements.json answered ${res.status}). Check your connection, then try again.`);
+      return RequirementsSchema.parse(await res.json());
+    })
+    .catch((err: unknown) => { requirements = null; throw err; }); // let the next try fetch again
+  return requirements;
+}
+
 export const createRoadmap = async (r: RoadmapRequest): Promise<RoadmapResponse> =>
-  useClaude ? call("/api/roadmap", r, RoadmapResponseSchema) : buildRoadmap(r, await getRanker(), new Date());
+  useClaude ? call("/api/roadmap", r, RoadmapResponseSchema)
+    : buildRoadmap(r, await getRanker(), new Date(), undefined, programsFor(await getRequirements(), r.profile));
 export const createChatReply = async (r: ChatRequest): Promise<ChatResponse> =>
   useClaude ? call("/api/chat", r, ChatResponseSchema) : replyToChat(r, await getRanker(), new Date());
 

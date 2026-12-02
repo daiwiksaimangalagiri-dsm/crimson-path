@@ -33,7 +33,7 @@ The system SHALL match each major and minor offered in the quiz to its collected
 - **THEN** the plan picks major classes by department as before, and Progress says the requirements aren't in CrimsonPath yet
 
 ### Requirement: The planner places required classes first
-For a matched major, the system SHALL fill each semester in this order: classes the counselor named, then required major classes, then GenEd gaps, interest classes, and required minor classes, up to the student's load and never past graduation. For each group it SHALL plan only as many courses or credits as the group needs, skipping groups already met by classes taken or named by the counselor. Within a group it SHALL prefer the course that best matches the student's interests, and across groups it SHALL plan lower-level courses earlier. It SHALL spread required classes so every group fits by the graduation term; when they can't all fit, it SHALL plan as many as fit and list the rest under "Ask your advisor". Groups kept as text SHALL be listed under "Ask your advisor". Honors-only courses SHALL be chosen only for Hutton Honors students.
+For a matched major, the system SHALL fill each semester in this order: classes the counselor named, then required major classes, then required minor classes, then GenEd gaps and interest classes, up to the student's load and never past graduation. For each group it SHALL plan only as many courses or credits as the group needs, skipping groups already met by classes taken or named by the counselor. Within a group it SHALL prefer the course that best matches the student's interests, and across groups it SHALL plan lower-level courses earlier. It SHALL spread required classes so every group fits by the graduation term; when they can't all fit, it SHALL plan as many as fit and list the rest under "Ask your advisor". Groups kept as text SHALL be listed under "Ask your advisor". Honors-only courses SHALL be chosen only for Hutton Honors students.
 
 #### Scenario: Required classes come before electives
 - **WHEN** an Informatics student who has taken nothing builds a roadmap
@@ -52,8 +52,8 @@ For a matched major, the system SHALL fill each semester in this order: classes 
 - **THEN** the plan holds what fits and the rest are listed under "Ask your advisor"
 
 ### Requirement: Progress shows each requirement's status
-The Progress view SHALL show a "Major requirements" section and, when the student has a minor, a "Minor requirements" section. Each group SHALL show its name, what it needs, and whether it's met (by classes taken), planned (with the semester), or open, with groups kept as text marked "Check with your advisor". The section SHALL link to the bulletin page it came from and note the bulletin year.
+The Progress view SHALL show a "Major requirements" section and, when the student has a minor, a "Minor requirements" section. Each group SHALL show its name, what it needs, and whether it's met (by classes taken), planned (with the semester), or open (with how much is left), listing the classes taken and planned toward it, with groups kept as text marked "Check with your advisor". The section SHALL link to the bulletin page it came from and note the bulletin year.
 
 #### Scenario: Mixed status
-- **WHEN** a student has taken INFO-I 101 and the plan has INFO-I 201 in Spring 2027
-- **THEN** the INFO-I 101 group shows as met and the INFO-I 201 group shows as planned for Spring 2027
+- **WHEN** a student has taken INFO-I 101 and the plan has INFO-I 201 in Spring 2027, both in the Informatics core requirement
+- **THEN** that requirement lists INFO-I 101 as taken and INFO-I 201 as planned for Spring 2027, and shows how many courses are still open

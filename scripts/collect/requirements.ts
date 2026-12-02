@@ -37,7 +37,7 @@ export function pdfText(file: string): string {
 // ---- Parsing shared by every source ----
 
 import { JSDOM } from "jsdom";
-import { catalog } from "../../shared/catalog.ts";
+import { catalog, firstNum } from "../../shared/catalog.ts";
 import { normName, RequirementsSchema, type Group, type Program } from "../../shared/requirements.ts";
 
 const WORDS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15 };
@@ -53,7 +53,7 @@ export const log: string[] = []; // flattened options and anything a person shou
 // Course codes and ranges in a piece of text. Ranges ("Any ENG-L 300–399", "PSY 300-499") are kept as ranges.
 export function codesIn(raw: string): { courses: string[]; ranges: string[]; missing: string[] } {
   // Prerequisites ("P: BUS-F 370", "(P: MATH-M 118)", "R: ...") name other courses; they aren't options.
-  const text = raw.replace(/\((?:P|R|C|P\/C)\s*:[^)]*\)/g, " ").replace(/\b(?:P|R|C|P\/C)\s*:\s.*$/gm, " ");
+  const text = raw.replace(/\((?:P|R|C|P\/C)\s*:[^)]*\)/g, " ").replace(/\b(?:P|R|C|P\/C|Prerequisites?|Notes?)\s*:\s.*$/gim, " ");
   const ranges = [
     ...[...text.matchAll(RANGE_TEXT)].map((m) => `${m[1]}${m[2] ? `-${m[2]}` : ""} ${m[3]}00-${m[4]}99`),
     ...[...text.matchAll(LEVEL_TEXT)].map((m) => `${m[1]}-${m[2]} ${m[3]}00-${m[3]}99`), // "MATH-M 3XX"
@@ -187,8 +187,10 @@ export function parseLines(lines: Line[]): { groups: Group[]; notes: string[] } 
     else if (open && !(open.body.length === 0 && /:\s*$/.test(open.need))) groups.push(group(open.title || "Requirement", open.need, open.body.join("\n")));
     open = null;
   };
-  for (const { text, heading: isHeading } of lines) {
+  for (const { text, heading: marked } of lines) {
     const t = ws(text);
+    // A short Title Case line with no course and no punctuation ("Informatics Electives") labels what follows.
+    const isHeading = marked || (t.length < 40 && !hasCode(t) && !/[.:;,)]$/.test(t) && /^([A-Z][\w&'-]*\s?)+$/.test(t));
     if (!t) continue;
     // A counted line opens a group only when it reads as an instruction; "One 3 credit hour INFO course" inside a list is an option,
     // and a course line may say "complete with a grade of C".
@@ -201,12 +203,15 @@ export function parseLines(lines: Line[]): { groups: Group[]; notes: string[] } 
       continue;
     }
     if (/\bwith honors\b|honors (program|degree|track)/i.test(heading)) continue; // honors versions aren't the standard degree
+    // Inside "Select one of the following options", sub-instructions ("Take one of the following combinations") are options too.
+    if (counted && open && /\boptions?\b/i.test(open.need) && !isHeading) { open.body.push(t); continue; }
     if (counted && !(open && open.body.length === 0)) {
       flush();
       open = { title: isHeading ? t.replace(/^\d+\.\s*/, "").slice(0, 120) : heading, need: t, body: hasCode(t) ? [t] : [] };
       continue;
     }
     if (counted && open) { open.need += ` ${t}`; continue; }
+    if (/^(Prerequisites?|Notes?)\s*:/i.test(t)) continue; // about other courses, not a requirement
     if (hasCode(t)) {
       if (open) { open.body.push(t); continue; }
       const code = /\b[A-Z]{2,5}[- ]?[A-Z][- ]?\d{3}\b/.exec(t)?.[0] ?? t;
@@ -302,7 +307,7 @@ export function parseKelley(html: string): { groups: Group[]; notes: string[] } 
   d.querySelectorAll("em, script, style").forEach((e) => e.remove());
   const groups: Group[] = [];
   const notes: string[] = [];
-  const LEAD = /^([A-Z]{2,5}-[A-Z] \d{3})/;
+  const LEAD = /^\*?([A-Z]{2,5}-[A-Z] \d{3})/;
   const ownText = (li: Element) => ws([...li.childNodes].filter((n) => n.nodeType === 3 || (n as Element).tagName !== "UL").map((n) => n.textContent).join(" "));
   for (const h of d.querySelectorAll("h4")) {
     const title = ws(h.textContent ?? "").replace(/[:\s]+$/, "");
@@ -326,8 +331,12 @@ export function parseKelley(html: string): { groups: Group[]; notes: string[] } 
       else if (own) prose.push(own);
     }
     if (required.length) {
+      // "(12 credit hours)" is a choice when the listed courses add up to more than that; "(9 credit hours)" over 9 credits is all of them.
       const paren = /\(([^)]*)\)/.exec(title)?.[1] ?? "";
-      const g = group(title.replace(/\s*(\(|-{2,}|—).*$/, "") || title, /required|choose|select|from/i.test(paren) ? paren : "", required.join("\n"));
+      const listed = required.reduce((a, c) => a + firstNum(catalog.byCode.get(c)?.[0]?.credits ?? "3"), 0);
+      const asked = Number(/(\d+(?:\.\d+)?)\s*credit/i.exec(paren)?.[1] ?? 0);
+      const isChoice = /required|choose|select|from/i.test(paren) || (asked > 0 && listed > asked + 0.5);
+      const g = group(title.replace(/\s*(\(|-{2,}|—).*$/, "") || title, isChoice ? paren : "", required.join("\n"));
       groups.push(g);
     } else if (prose.length && !groups.length) {
       groups.push({ title, need: { kind: "text" }, courses: [], ranges: [], missing: [], text: prose.join(" ").slice(0, 1000) });

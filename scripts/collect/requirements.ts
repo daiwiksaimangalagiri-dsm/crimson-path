@@ -31,7 +31,11 @@ export async function get(url: string, binary = false): Promise<string> {
 export function pdfText(file: string): string {
   const bin = `${CACHE}/pdftext`;
   if (!existsSync(bin)) execFileSync("swiftc", ["-O", "scripts/collect/pdftext.swift", "-o", bin]);
-  return execFileSync(bin, [file], { maxBuffer: 64 * 1024 * 1024 }).toString("utf8");
+  const txt = file.replace(/\.pdf$/, ".txt");
+  if (!REFRESH && existsSync(txt)) return readFileSync(txt, "utf8");
+  const out = execFileSync(bin, [file], { maxBuffer: 64 * 1024 * 1024 }).toString("utf8");
+  writeFileSync(txt, out);
+  return out;
 }
 
 // ---- Parsing shared by every source ----
@@ -389,20 +393,232 @@ const PDFS = [
   { key: "SPH", school: "School of Public Health", url: "https://bulletins.iu.edu/iub/phb/2026-2027/phb-pdf.pdf", bare: "" },
 ];
 // Hand-checked against the PDF (see openspec/changes/degree-requirements/pdf-check.md). Everything else stays unchecked.
-const PDF_CHECKED = new Set<string>([]);
+const PDF_CHECKED = new Set<string>([
+  // O'Neill (2026-12-02): group counts compared with each program's instructions in the PDF
+  "SPEA-MAJOR-ARTS-MANAGEMENT", "SPEA-MAJOR-ENVIRONMENTAL-SCIENCE", "SPEA-MAJOR-ENVIRONMENTAL-MANAGEMENT", "SPEA-MAJOR-HUMAN-RESOURCE-MANAGEMENT", "SPEA-MAJOR-LAW-PUBLIC-POLICY", "SPEA-MAJOR-MANAGEMENT", "SPEA-MAJOR-NONPROFIT-MANAGEMENT-LEADERSHIP", "SPEA-MAJOR-POLICY-ANALYSIS", "SPEA-MAJOR-PUBLIC-FINANCIAL-MANAGEMENT", "SPEA-MAJOR-PUBLIC-MANAGEMENT-LEADERSHIP", "SPEA-MAJOR-HEALTHCARE-MANAGEMENT-POLICY",
+  "SPEA-MINOR-ARTS-MANAGEMENT", "SPEA-MINOR-EDUCATION-POLICY", "SPEA-MINOR-ENVIRONMENTAL-MANAGEMENT", "SPEA-MINOR-ENVIRONMENTAL-SCIENCE", "SPEA-MINOR-ENVIRONMENTAL-SCIENCE-HEALTH", "SPEA-MINOR-HEALTHCARE-MANAGEMENT-POLICY", "SPEA-MINOR-HOMELAND-SECURITY", "SPEA-MINOR-HUMAN-RESOURCE-MANAGEMENT", "SPEA-MINOR-INFORMATION-SYSTEMS", "SPEA-MINOR-LAW-PUBLIC-POLICY", "SPEA-MINOR-NONPROFIT-MANAGEMENT-LEADERSHIP", "SPEA-MINOR-POLICY-STUDIES", "SPEA-MINOR-PUBLIC-FINANCIAL-MANAGEMENT", "SPEA-MINOR-PUBLIC-MANAGEMENT-LEADERSHIP", "SPEA-MINOR-URBAN-PLANNING-COMMUNITY-DEVELOPMENT",
+  "SPEA-CERTIFICATE-HEALTHCARE-MANAGEMENT-POLICY", "SPEA-CERTIFICATE-PUBLIC-MANAGEMENT-LEADERSHIP", "SPEA-CERTIFICATE-URBAN-STUDIES",
+  // Public Health (2026-12-02): section credit totals and choices compared with the PDF
+  "SPH-MAJOR-DIETETICS", "SPH-MAJOR-YOUTH-DEVELOPMENT", "SPH-MAJOR-SPORT-MARKETING-MANAGEMENT", "SPH-MAJOR-COMMUNITY-HEALTH",
+  "SPH-MAJOR-ENVIRONMENTAL-HEALTH", "SPH-MAJOR-EPIDEMIOLOGY", "SPH-MAJOR-HUMAN-DEVELOPMENT-FAMILY-STUDIES",
+  "SPH-MINOR-EPIDEMIOLOGY", "SPH-MINOR-EVENT-PLANNING", "SPH-MINOR-EXERCISE-SCIENCE", "SPH-MINOR-FITNESS-INSTRUCTION", "SPH-MINOR-ENVIRONMENTAL-HEALTH",
+  "SPH-MINOR-HOSPITALITY-SERVICES", "SPH-MINOR-OBESITY-HEALTH", "SPH-MINOR-PUBLIC-HEALTH", "SPH-MINOR-RECREATIONAL-SPORT-MANAGEMENT", "SPH-MINOR-YOUTH-DEVELOPMENT",
+  // Education (2026-12-02): content choices, professional education blocks and student teaching compared with the PDF
+  "EDUC-MAJOR-ELEMENTARY-EDUCATION", "EDUC-MAJOR-ELEMENTARY-SPECIAL-EDUCATION", "EDUC-MAJOR-EARLY-CHILDHOOD-EDUCATION",
+]);
 
-// Where each quiz program from a school starts in its PDF: "Epidemiology Major", "Minor in Composition", "Arts Management Minor",
-// or a "Bachelor of ... in <name>" heading (which may wrap onto the next line).
-function pdfStarts(lines: string[], name: string, type: "major" | "minor"): number {
-  const n = normName(name);
-  const kind = type === "major" ? "major" : "minor";
-  for (let i = 0; i < lines.length; i++) {
-    const one = normName(lines[i] ?? "");
-    const two = normName(`${lines[i] ?? ""} ${lines[i + 1] ?? ""}`);
-    if (one === `${n} ${kind}` || one === `${kind} in ${n}` || one === `${kind} ${n}`) return i;
-    if (type === "major" && /^Bachelor\b/.test(lines[i] ?? "") && (two.endsWith(` in ${n}`) || two === `bachelor science in ${n}` || two.includes(` in ${n} `))) return i;
+const ITEM = /^(•|\d+\.\s)/;
+const SUB_ITEM = /^([a-h]|i{1,3}|iv|vi{0,3})\.\s+[A-Z]/;
+const CODE_AT = /[A-Z]{2,5}-?[A-Z]\s?\d{3}/;
+// PDF text wraps long lines: join a line onto the item or heading it continues. Page footers ("June 12, 2026 11") go.
+export function pdfLines(text: string): string[] {
+  const out: string[] = [];
+  // A program heading glued onto the previous line ("• Youth Tobacco Prevention Coordinator Bachelor of Science in Public Health - ...").
+  const split = text.split("\n").map(ws).filter(Boolean).flatMap((l) => {
+    const at = l.search(/\s(Bachelor of (Science|Arts|Music|Fine Arts) in [A-Z])/);
+    return at > 0 && !/\b(the|a|an|of|in|for|and|or|to)$/i.test(l.slice(0, at)) ? [l.slice(0, at), l.slice(at + 1)] : [l];
+  });
+  for (const raw of split) {
+    if (/^(\d+ )?[A-Z][a-z]+ \d{1,2}, \d{4}( \d+)?$/.test(raw)) continue;
+    const prev = out.at(-1) ?? "";
+    // An item is finished once it has its credits ("(3 cr.)", maybe followed by prerequisites) or ends with a colon.
+    const openItem = (ITEM.test(prev) || SUB_ITEM.test(prev)) && !/cr\.\)(\s*\([^)]*\))*(\s*\+?(N&M|S&H|A&H|MM|WL|WC|EC|IW|DUS)\b)*\s*\*?$/.test(prev) && !(/:$/.test(prev) && !CODE_AT.test(prev)) && prev.length < 400;
+    const instruction = new RegExp(`^(The following|Up to|${Object.keys(WORDS).join("|")})\\b`, "i").test(raw) && /\b(courses?|following|credit)/i.test(raw);
+    // "Bachelor of Science in Applied" / "Health Science (B.S.A.H.S.), Human" / "Development and Family Studies Major"
+    const headingGoesOn = /^Bachelor\b/.test(prev) && !/\b(Major|Degree|Degrees)$/.test(prev) && prev.length < 160 && raw.length < 70 && !CODE_AT.test(raw) && !/^(The|This|Students|Admission|Description)\b/.test(raw);
+    const unclosed = (prev.match(/\(/g) ?? []).length > (prev.match(/\)/g) ?? []).length; // a parenthesis wrapped onto this line
+    const continuation = /^\(?\d[\d.-]* cr\.\)|^\(|^[a-z]|^or\b|^-or-|^\+?(N&M|S&H|A&H|MM|WL|WC|EC)\b/.test(raw) || (unclosed && prev.length < 300);
+    if (out.length && !ITEM.test(raw) && !SUB_ITEM.test(raw) && !instruction && !/^Bachelor of /.test(raw) && (openItem || continuation || headingGoesOn)) out[out.length - 1] = `${prev} ${raw}`;
+    else out.push(raw);
   }
-  return -1;
+  return out.map((l) => l.replace(/\b([A-Z]{2,5})-\s+([A-Z])\s?(\d{3})\b/g, "$1-$2 $3")); // "SPEA- A 450" wrapped mid-code
+}
+
+// The courses one list item stands for: "SPEA-A 439 Fund Development (3 cr.) or SPEA-V 458 ..." is a choice of two.
+// Only each alternative's leading code counts; codes in prerequisites and notes don't.
+function itemCodes(item: string): string[] {
+  // Prerequisites and recommendations ("(P: SPEA-V 261 or BUS-K 201)", "(SPEA-V 373)") name other courses.
+  const body = item.replace(ITEM, "").replace(/\((?:P|R|C|P\/C)\s*:[^)]*\)?/g, " ").replace(/\(\s*[A-Z]{2,5}-?[A-Z]\s?\d{3}[^)]*\)/g, " ").trim();
+  const alts = body.split(/-?\bor\b-?\s+(?=[A-Z]{2,5}[- ]?[A-Z]?\s?\d{3}\b)/);
+  return alts.map((a) => /^\s*([A-Z]{2,5})[- ]?([A-Z])\s?(\d{3})\b/.exec(a)).filter((m) => m !== null).map((m) => `${m[1]}-${m[2]} ${m[3]}`);
+}
+const anyCourse = (t: string): string[] => [...t.matchAll(/\bAny ([A-Z]{2,5})-([A-Z]) course/g)].map((m) => `${m[1]}-${m[2]} 100-499`);
+
+const COUNT = /\b(the following|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|\d{1,2})\b[^.]{0,40}?\b(of the following|following|courses?|credit hours?|credits)\b/i;
+const EVERY_TERM = /\beach (fall and spring )?semester|every semester|each term|\b\d(-\d){2,}\s*cr\b/i;
+const SKIP_SECTION = /^(Common Ground|General Education|General Electives|Admission|Minimum Hours|Overseas|Honors|Notes?|Grade|Academic Standing|Degree Requirements$|Suggested|Sample|Recommended|Four-Year|Thematic|Pathways?\b)|Pathways$|Plan of Study|Semester$|^Year \d|First-?$|^Special Opportunities|^Careers?$|^Program Learning|^Description of Program/i;
+
+// Turns one program's lines into groups.
+// - "The following courses:" then bullets: each bullet is required on its own ("X or Y": one of them).
+// - "Eleven of the following courses." / "(One of the following courses)": the bullets after it form one choice.
+// - "3. SPEA-K 300 Statistical Techniques (3 cr.)": a required course (or a choice when it says "or").
+// - Lessons and ensembles taken every semester can't be planned once; they become advisor checks.
+export function parsePdfProgram(lines: string[]): { groups: Group[]; notes: string[] } {
+  const groups: Group[] = [];
+  const notes: string[] = [];
+  let section = "";
+  let open: { title: string; need: Group["need"]; courses: string[]; ranges: string[]; each: boolean; text?: string } | null = null;
+  const flush = () => {
+    if (open && open.each === false && (open.courses.length || open.ranges.length)) {
+      let courses = [...new Set(open.courses)];
+      let need: Group["need"] = open.need.kind === "courses" && open.need.n >= courses.length && !open.ranges.length ? { kind: "all" } : open.need;
+      // "27 credit hours" over a list whose first courses add up to exactly 27: those are required; the rest are alternates.
+      if (need.kind === "credits" && !/\b(from|selected|choose|select|of the following)\b/i.test(open.text ?? "")) {
+        const target = need.n;
+        let sum = 0;
+        const k = courses.findIndex((c) => (sum += firstNum(catalog.byCode.get(c)?.[0]?.credits ?? "0")) >= target);
+        if (k >= 0 && sum === target) { courses = courses.slice(0, k + 1); need = { kind: "all" }; }
+      }
+      groups.push({ title: open.title, need, courses: courses.filter((c) => catalog.byCode.has(c)), ranges: open.ranges, missing: courses.filter((c) => !catalog.byCode.has(c)), text: "" });
+    }
+    open = null;
+  };
+  const single = (title: string, codes: string[]) => {
+    const uniq = [...new Set(codes)];
+    if (!uniq.length) return;
+    groups.push({ title, need: uniq.length > 1 ? { kind: "courses", n: 1 } : { kind: "all" }, courses: uniq.filter((c) => catalog.byCode.has(c)), ranges: [], missing: uniq.filter((c) => !catalog.byCode.has(c)), text: "" });
+  };
+  const needFrom = (raw: string): Group["need"] | null => {
+    // "List 2: One of the following" counts one, not two; "(18 credit hours)" is a section total, not a choice.
+    const t = raw.replace(/^(List \d+\s*:?|\d+\.)\s*/i, "").replace(/\(\s*[\d.–-]+\s*(?:cr\.?|credits?|credit hours?)\s*\)/gi, " ");
+    if (/\b(each|all) of the following\b|\bcomplete (each|all)\b|\bcomplete the following\b/i.test(t)) return { kind: "all" };
+    const sel = new RegExp(`\\(\\s*select (${Object.keys(WORDS).join("|")}|\\d+)\\s*\\)`, "i").exec(t); // "US History (Select one)"
+    if (sel?.[1]) return { kind: "courses", n: WORDS[sel[1].toLowerCase()] ?? Number(sel[1]) };
+    // An explicit count wins: "One (1) of the following", "Six credits of the following", "Five courses from".
+    const num = `(${Object.keys(WORDS).join("|")}|\\d{1,2})`;
+    const counted = new RegExp(`\\b${num}\\s*(?:\\(\\d+\\)\\s*)?(?:additional\\s+)?(credits?|credit hours?|hours?|courses?|classes)?\\s*(?:[a-z]+\\s+){0,6}?(?:of|from|in)\\s+(?:the\\s+)?(?:(?:above list|list above) or the\\s+)?following\\b|\\b${num}\\s*(?:\\(\\d+\\)\\s*)?(credits?|credit hours?)\\b`, "i").exec(t);
+    if (counted?.[1] || counted?.[3]) {
+      const word = (counted[1] ?? counted[3] ?? "").toLowerCase();
+      const n = WORDS[word] ?? Number(word);
+      return /credit|hour/i.test(counted[2] ?? counted[4] ?? "") ? { kind: "credits", n } : { kind: "courses", n };
+    }
+    if (/\bthe following( \w+){0,3} courses?\b|\ball of the following\b|\bthe following:|\bboth of the following\b|\bthe following\)?$/i.test(t)) return { kind: "all" };
+    const m = COUNT.exec(t);
+    if (!m?.[1] || /the following/i.test(m[1])) return null;
+    const n = WORDS[m[1].toLowerCase()] ?? Number(m[1]);
+    if (n < 1) return null;
+    return /credit/i.test(m[2] ?? "") ? { kind: "credits", n } : { kind: "courses", n };
+  };
+  let skipBlock = false; // "Thematic Pathways" (the same electives regrouped by topic) and "PATH 2" alternatives, until the next numbered item
+  let skipOptions = false; // after the first of several options ("i." of "One of the following:"), skip "ii.", "iii."...
+  let inOptions = false;
+  for (const [idx, line] of lines.entries()) {
+    const item = ITEM.test(line);
+    const codes = item ? itemCodes(line) : [];
+    // Lettered and roman sub-requirements: "a. Calculus. One (1) of the following:", "i. Calculus I. One (1) course from the list."
+    const sub = /^([a-h]|i{1,3}|iv|vi{0,3})\.\s+(.*)$/.exec(line);
+    if (sub?.[1] && sub[2]) {
+      const roman = /^[iv]+$/.test(sub[1]) && inOptions;
+      if (roman && sub[1] !== "i") { flush(); skipOptions = true; continue; }
+      if (!roman) { skipOptions = false; inOptions = false; }
+      flush();
+      const label = /^([^.]{2,80})\.\s*(.*)$/.exec(sub[2]);
+      const rest = label?.[2] ?? sub[2];
+      if (/\bof the following:?\s*$/i.test(rest) && !/courses?|credit/i.test(rest) && /^i\.\s/.test(lines[idx + 1] ?? "")) { inOptions = true; continue; }
+      const need = needFrom(rest) ?? (/[A-Z]{2,5}-[A-Z] \d{3}/.test(rest) ? null : null);
+      if (need) open = { title: [section.replace(/^~/, ""), label?.[1] ?? ""].filter(Boolean).join(": "), need, courses: [], ranges: anyCourse(rest), each: need.kind === "all" };
+      else if (!CODE_AT.test(rest) && rest.length > 20) groups.push({ title: label?.[1] ?? section, need: { kind: "text" }, courses: [], ranges: [], missing: [], text: rest.slice(0, 1000) });
+      continue;
+    }
+    if (/^\d+\.\s/.test(line) && !item) skipBlock = false;
+    if (/^\d+\.\s/.test(line)) skipBlock = false;
+    if (!item && /^(Thematic Pathways|Pathways)\b|^PATH [2-9]\b|^OPTION [2-9]\b|^Area of Concentration|^Minors offered/i.test(line)) { flush(); skipBlock = true; continue; }
+    // OPTION 2 and later end at the next section heading ("Public Health Core (15 cr.)").
+    if (skipBlock && !item && /^OPTION|\(\d+(-\d+)?\s*(cr|credit)/i.test(line) && !/^OPTION [2-9]/i.test(line) && line.length < 90) skipBlock = false;
+    if (/^OPTION 1\b/i.test(line)) { flush(); open = { title: section.replace(/^~/, "") || "Option 1", need: { kind: "all" }, courses: [], ranges: [], each: true }; continue; }
+    if (skipBlock) continue;
+    if (skipOptions && (item || !/^\d+\./.test(line))) continue;
+    if (!item) {
+      if (/^\*|^Note:|^\(/.test(line)) continue;
+      // "Up to six credit hours of any of the following" allows, it doesn't require: skip its list.
+      if (/^Up to\b/i.test(line)) { flush(); section = `~${section.replace(/^~/, "")}`; continue; }
+      const heading = line.length < 90 && !CODE_AT.test(line) && !/[.;,]$/.test(line);
+      // "Arts Management Core (39 credit hours)": a section, its total in parentheses.
+      if (heading && new RegExp(`\\((\\d+(\\.\\d+)?|${Object.keys(WORDS).join("|")})\\s*(credit|cr|courses?)`, "i").test(line) && !/following|complete|choose|select/i.test(line)) { flush(); section = line.replace(/\s*\(.*$/, ""); if (SKIP_SECTION.test(section)) section = `~${section}`; continue; }
+      if (EVERY_TERM.test(line) && CODE_AT.test(line)) { flush(); groups.push({ title: section || "Every semester", need: { kind: "text" }, courses: [], ranges: [], missing: [], text: line.slice(0, 1000) }); continue; }
+      // Grade and GPA rules ("a GPA of 2.0 is required in this category of courses") aren't counts.
+      const need = POLICY.test(line) && !/\b(complete|choose|select)\b/i.test(line) ? null : needFrom(line);
+      // A second count before any course ("at least one course from each category") is a condition on the first: keep the first.
+      if (need && open && !open.each && !open.courses.length && !open.ranges.length && /\b(at least|must|each|no more than)\b/i.test(line)) continue;
+      // "Five of the following, at least two from Context and two from Skills" then "Two of the following Skills courses:": a label.
+      const categories = [...(open?.text ?? "").matchAll(/\bfrom (?:the )?([A-Z][a-z]+)/g)].map((m) => m[1] ?? "");
+      if (need && open && !open.each && categories.some((c) => line.includes(c))) continue;
+      if (need && (/:$|\.$|courses?\)?$|following\)?$/.test(line) || line.length < 200)) {
+        flush();
+        if (heading && !/following/i.test(line)) section = line.replace(/\s*\(.*$/, "").replace(/[:.]$/, ""); // "Public Affairs Core (Six courses)"
+        open = { title: heading && !/following/i.test(line) ? section : section.replace(/^~/, "") || "Courses", need, courses: [], ranges: anyCourse(line), each: need.kind === "all", text: line };
+        continue;
+      }
+      // A topic label inside a choice ("List 2:", "Agriculture, Food Systems, and Land") is followed by more bullets.
+      if (open && !open.each && !need && line.length < 80 && !CODE_AT.test(line) && (/^List \d|:$/.test(line) || /^•/.test(lines[idx + 1] ?? "") || /^•/.test(lines[idx + 2] ?? "") && (lines[idx + 1] ?? "").length < 60)) continue;
+      if (open && anyCourse(line).length) { open.ranges.push(...anyCourse(line)); continue; }
+      if (heading) { flush(); section = line.replace(/\s*\([^)]*credit[^)]*\)\s*$/i, "").replace(/:$/, ""); if (SKIP_SECTION.test(section)) section = `~${section}`; continue; }
+      if (POLICY.test(line) && line.length < 400) notes.push(line);
+      continue;
+    }
+    if (section.startsWith("~")) continue; // Common Ground and similar: planned elsewhere
+    if (/^\d+\./.test(line)) { flush(); skipOptions = false; inOptions = false; } // numbered items are siblings
+    // A numbered item that is itself an instruction: "1. Oral Communication (One of the following courses)".
+    const itemNeed = /^\d+\./.test(line) && !codes.length ? needFrom(line) : null;
+    if (/^\d+\./.test(line) && !codes.length && !itemNeed) { section = line.replace(/^\d+\.\s*/, "").replace(/[:.]$/, ""); continue; }
+    if (itemNeed) { flush(); open = { title: line.replace(/^\d+\.\s*/, "").replace(/\s*\(.*$/, ""), need: itemNeed, courses: [], ranges: anyCourse(line), each: itemNeed.kind === "all" }; continue; }
+    if (EVERY_TERM.test(line)) { groups.push({ title: section || "Every semester", need: { kind: "text" }, courses: [], ranges: [], missing: [], text: line.replace(ITEM, "").slice(0, 1000) }); continue; }
+    if (!codes.length) { if (open) open.ranges.push(...anyCourse(line)); continue; }
+    if (open?.each) single(open.title, codes);
+    else if (open) open.courses.push(...codes);
+    else if (/^\d+\./.test(line)) single(section || "Required", codes);
+    else single(section || "Required", codes);
+  }
+  flush();
+  return { groups, notes };
+}
+
+// Program headings in a PDF: "Epidemiology Major", "Arts Management Minor", "Minor in Composition",
+// "Certificate in Safety Management", "Bachelor of Science in Applied Health Science, Nutrition Science Major".
+type Segment = { name: string; type: "major" | "minor" | "certificate" | "degree"; from: number; to: number };
+const SEGMENT_HEADS: [RegExp, Segment["type"]][] = [
+  [/^(?:Bachelor of [A-Za-z&,() .]+? in )?(.{3,80}?) Major$/, "major"],
+  [/^(.{3,80}?) Minor$/, "minor"],
+  [/^Minor in (.{3,80})$/, "minor"],
+  [/^(?:Undergraduate )?Certificate in (.{3,80})$/, "certificate"],
+  [/^Bachelor of [A-Za-z&() .]+? in ([A-Z][^,]{2,80})$/, "degree"],
+];
+// "Bachelor of Science in Public Health - Epidemiology Degree", "Bachelor of Science in Applied Health Science (B.S.A.H.S.), Nutrition
+// Science Major": the major is what follows the degree's own name.
+const DEGREE_PREFIX = /^Bachelor of (?:Science|Arts|Music|Fine Arts)(?: in (?:Applied Health Science|Kinesiology|Public Health|Health & Wellness Design|Education|Music Education))?(?:\s*\([^)]*\))?\s*(?:[,/:]|\s[-–]|\sin)\s+(.+?)\s*(?:Major|Degree)?$/;
+export function pdfSegments(lines: string[], names: { name: string; type: "major" | "minor" }[] = []): Segment[] {
+  const out: Segment[] = [];
+  // Names that have a proper heading somewhere ("Public Health Minor") don't also match as bare mentions elsewhere.
+  const explicit = new Set(lines.flatMap((l) => (l.length < 110 && !ITEM.test(l) ? SEGMENT_HEADS : [])
+    .map(([re, type]) => { const x = re.exec(l)?.[1]; return x ? `${type}:${normName(x)}` : ""; }).filter(Boolean)));
+  const known = new Map(names.filter((n) => !explicit.has(`${n.type}:${normName(n.name)}`)).map((n) => [normName(n.name), n]));
+  const push = (raw: string, type: Segment["type"], i: number) => {
+    const name = raw.replace(/^Education\/\s*/, ""); // "Bachelor of Science in Education/Elementary Education"
+    const prev = out.at(-1);
+    if (prev && prev.from >= i - 2 && normName(prev.name) === normName(name)) return; // the same heading twice in a row
+    if (prev) prev.to = i;
+    out.push({ name, type, from: i + 1, to: lines.length });
+  };
+  lines.forEach((l, i) => {
+    if (ITEM.test(l) || l.length > 160 || CODE_AT.test(l) || /[.:;]$/.test(l)) return;
+    // A degree heading ends in "Major"/"Degree", or is followed by the program's "• Description of Program" menu.
+    const deg = /(Major|Degree)$/.test(l) || /^•\s*Description/.test(lines[i + 1] ?? "") ? DEGREE_PREFIX.exec(l)?.[1] : undefined;
+    // Music: "Bachelor Music in Performance, Organ", "Bachelor of Music Education, Choral Teaching", "Bachelor of Music in Jazz Studies".
+    const mus = /^Bachelor (?:of )?(?:Music Education|Music|Fine Arts)(?: in)?[ ,]+(?:Performance, )?([A-Z][^.:]{2,60})$/.exec(l)?.[1];
+    if (mus && !/Degrees$/.test(l)) { push(mus.replace(/\s+(Major Ensemble|Concentration).*$/, " Concentration").trim(), "major", i); return; }
+    if (deg && !/^Degree/i.test(deg)) { push(deg.replace(/\s*\(.*?\)\s*$/, "").replace(/^Education\/\s*/, "").trim(), "major", i); return; }
+    // A bare quiz program name as a heading ("Obesity and Health"), when requirements follow soon.
+    const bare = known.get(normName(l.replace(/\s+Minor$/, "")));
+    if (bare?.type === "minor" && l.length < 80 && /^(Admission|Requirements|Description of Program|• Description)/i.test(lines[i + 1] ?? "")) { push(bare.name, bare.type, i); return; }
+    if (l.length > 110) return;
+    for (const [re, type] of SEGMENT_HEADS) {
+      const name = re.exec(l)?.[1]?.replace(/\s*\(.*?\)\s*$/, "").trim();
+      if (!name || /requirements?|^the |courses?$|electives?$|^Degree|graduate|doctoral|master/i.test(name)) continue;
+      push(name, type, i);
+      return;
+    }
+  });
+  return out;
 }
 
 export async function pdfs(): Promise<Program[]> {
@@ -410,46 +626,36 @@ export async function pdfs(): Promise<Program[]> {
   for (const src of PDFS) {
     let text = pdfText(await get(src.url, true));
     // Music lists courses without the department ("M407 Survey of Organ Literature"): add it so the catalog can match them.
-    if (src.bare) text = text.replace(/(^|[\s•(,])([A-Z])(\d{3})\b/g, `$1${src.bare}-$2 $3`);
-    // PDF text wraps long items: join a line onto the one before when that one is a bullet or numbered item still open
-    // (no closing "cr.)" yet) or when the line is only a continuation such as "(3 cr.)". Page footers are dropped.
-    const lines: string[] = [];
-    for (const raw of text.split("\n").map(ws).filter(Boolean)) {
-      if (/^[A-Z][a-z]+ \d{1,2}, \d{4} \d+$/.test(raw)) continue; // "June 12, 2026 11"
-      const prev = lines.at(-1) ?? "";
-      const openItem = /^(•|\d+\.)/.test(prev) && !/cr\.\)\s*\*?$|:$/.test(prev);
-      const continuation = /^\(?\d[\d.-]* cr\.\)|^\(|^[a-z]/.test(raw);
-      if (lines.length && !/^(•|\d+\.)/.test(raw) && (openItem || continuation)) lines[lines.length - 1] = `${prev} ${raw}`;
-      else lines.push(raw);
-    }
-    const wanted = [
+    if (src.bare) text = text.replace(/(^|[\s•(,/])([A-Z])(\d{3})\b/g, `$1${src.bare}-$2 $3`);
+    const lines = pdfLines(text);
+    const quiz = [
       ...programsFile.majors.filter((m) => m.school === src.school).map((m) => ({ name: m.name, type: "major" as const })),
       ...programsFile.minors.filter((m) => m.school === src.school).map((m) => ({ name: m.name, type: "minor" as const })),
     ];
-    const found = wanted.map((w) => ({ ...w, at: pdfStarts(lines, w.name, w.type) })).filter((w) => w.at >= 0);
-    const starts = [...new Set(found.map((w) => w.at))].sort((a, b) => a - b);
-    // Degree headings ("Bachelor of Science in Public Affairs") hold a core that each of their majors shares.
-    const degreeHeads = lines.map((l, i) => (/^Bachelor (of|Science|Arts)/.test(l) ? i : -1)).filter((i) => i >= 0);
-    const isHead = (l: string) => l.length < 70 && !hasCode(l) && !/[.,;]$/.test(l) && /^[A-Z]/.test(l) && l.split(" ").length <= 8;
-    const toLines = (from: number, to: number): Line[] => lines.slice(from, to).map((t) => ({ text: t, heading: isHead(t) }));
-    for (const w of found) {
-      const end = Math.min(starts.find((s) => s > w.at) ?? lines.length, w.at + 500);
-      const body = parseLines(toLines(w.at + 1, end));
-      let groups = body.groups;
-      if (w.type === "major") {
-        const deg = [...degreeHeads].reverse().find((d) => d < w.at && w.at - d < 1500);
-        const firstAfter = deg === undefined ? undefined : starts.find((s) => s > deg);
-        if (deg !== undefined && firstAfter === w.at && deg + 2 < w.at) {
-          // nothing between the degree heading and this major but the degree core: this major is the degree itself
-        } else if (deg !== undefined && firstAfter !== undefined && firstAfter < w.at && starts.every((s) => s <= deg || s >= firstAfter)) {
-          groups = [...parseLines(toLines(deg + 1, firstAfter)).groups.map((g) => ({ ...g, title: `Degree core: ${g.title}` })), ...groups];
-        }
+    const segs = pdfSegments(lines, quiz);
+    let degree: { name: string; groups: Group[] } | null = null;
+    for (const seg of segs) {
+      const body = parsePdfProgram(lines.slice(seg.from, Math.min(seg.to, seg.from + 600)));
+      if (seg.type === "degree") {
+        degree = { name: seg.name, groups: body.groups };
+        // A degree with no majors under it is a program itself (B.S. in Arts Management).
+        const nextMajor = segs.find((s) => s.from > seg.from && (s.type === "major" || s.type === "degree"));
+        if (nextMajor?.type === "major" && nextMajor.from - seg.to < 5) continue;
       }
-      const id = `${src.key}-${w.type.toUpperCase()}-${normName(w.name).replace(/ /g, "-").toUpperCase()}`;
+      const type = seg.type === "degree" ? "major" : seg.type;
+      const all = seg.type === "major" && degree ? [...degree.groups.map((g) => ({ ...g, title: `${degree?.name}: ${g.title}` })), ...body.groups] : body.groups;
+      // The same requirement listed twice (a summary repeated later in the PDF) counts once.
+      const seen = new Set<string>();
+      const groups = all.filter((g) => {
+        const k = `${g.need.kind}:${"n" in g.need ? g.need.n : ""}:${[...g.courses, ...g.missing].sort().join(",")}:${g.text}`;
+        return !seen.has(k) && !!seen.add(k);
+      });
+      if (!groups.length) continue;
+      const id = `${src.key}-${type.toUpperCase()}-${normName(seg.name).replace(/ /g, "-").toUpperCase()}`;
       if (out.some((p) => p.id === id)) continue;
-      out.push({ id, name: w.name, type: w.type, degree: "", track: "", school: src.school, url: src.url, credits: null, checked: PDF_CHECKED.has(id), groups, notes: body.notes });
+      out.push({ id, name: seg.name, type, degree: seg.type === "degree" ? `Bachelor in ${seg.name}` : degree ? `Bachelor in ${degree.name}` : "", track: "", school: src.school, url: src.url, credits: null, checked: PDF_CHECKED.has(id), groups, notes: body.notes });
     }
-    log.push(`${src.key}: found ${found.length} of ${wanted.length} quiz programs in the PDF; missing: ${wanted.filter((w) => !found.some((f) => f.name === w.name && f.type === w.type)).map((w) => w.name).join("; ")}`);
+    log.push(`${src.key}: ${segs.length} program headings in the PDF`);
   }
   return out;
 }
@@ -511,6 +717,11 @@ const OVERRIDES: Record<string, string> = {
   "Interdept Mathematics Major: Mathematics/Economics": "MATHBA_M01",
   "Liberal Studies": "LBSTBLS",
   "Relig Studies/African American &Afr Diaspora St (History BA)": "HISTBA_M05",
+  "Special Education - Elementary": "EDUC-MAJOR-ELEMENTARY-SPECIAL-EDUCATION",
+  "Nonprofit Management": "SPEA-MINOR-NONPROFIT-MANAGEMENT-LEADERSHIP",
+  "Public Finance": "SPEA-MINOR-PUBLIC-FINANCIAL-MANAGEMENT",
+  "Public Management": "SPEA-MINOR-PUBLIC-MANAGEMENT-LEADERSHIP",
+  "Homeland Security Studies": "SPEA-MINOR-HOMELAND-SECURITY",
 };
 
 const OUT = "web/public/requirements.json"; // loaded on demand: too big to bundle (see design.md)

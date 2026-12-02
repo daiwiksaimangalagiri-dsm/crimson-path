@@ -294,7 +294,8 @@ export async function buildRoadmap(
   ask.push(...reqAsk);
   // Required classes that didn't fit before graduation (or the 120 credits).
   for (const [queue, label] of [[majorQueue, `${p.major} major`], [minorQueue, `${p.minor} minor`]] as const) {
-    if (queue?.length) ask.push({ need: `${label}: ${queue.map((q) => q.course.code).join(", ")}`.slice(0, 300), why: "Required, but they didn't fit before graduation at your credit load. Ask your advisor about heavier semesters, summer classes or a later graduation term." });
+    const left = queue?.filter((q) => !ctx.inPlan.has(norm(q.course.code))) ?? []; // planned anyway (say, as an interest class) counts
+    if (left.length) ask.push({ need: `${label}: ${left.map((q) => q.course.code).join(", ")}`.slice(0, 300), why: "Required, but they didn't fit before graduation at your credit load. Ask your advisor about heavier semesters, summer classes or a later graduation term." });
   }
   for (const d of detected) {
     if (d.status === "similar") ask.push({ need: d.mentioned, why: `The catalog has more than one class like this (${[...new Set((d.candidates ?? []).map((c) => c.code))].join(", ")}). Ask your counselor which one they meant.` });

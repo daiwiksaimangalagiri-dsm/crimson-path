@@ -1,21 +1,25 @@
-# PDF hand check (2026-12-01)
+# PDF hand check
 
-Programs read from the Education, Music, O'Neill and Public Health PDF bulletins are shipped only after a person compares them with the PDF. Result of the first check: **none pass**, so none ship. Students in those schools keep department-based picks, and Progress says their requirements aren't in CrimsonPath yet.
+## Second pass (2026-12-02): 49 programs ship
 
-## What was found in each PDF
+Each PDF now goes through a parser that follows its own layout: bullets that wrap across lines, "The following N courses:" and "N of the following" lists, lettered and roman sub-requirements, "(Select one)" headings, list labels ("List 2:", topic sub-lists), shared degree cores (O'Neill's B.S.P.A., Public Health's core), and headings glued to the line before. Lessons and ensembles taken every semester become "Check with your advisor" items.
 
-| PDF | Quiz programs found | Why they fail |
+Each program below was compared with its PDF section: the instruction lines ("The following five courses", "Two of the following") against the parsed groups, and each section's stated credits ("Public Health Core (15 cr.)") against the parsed total. A program ships only when they agree; small credit gaps from courses missing from the catalog (counted as 3 credits) were accepted.
+
+| School | Ships | Checked against the PDF |
 |---|---|---|
-| O'Neill (`spea-ugrad-pdf.pdf`) | 22 of 27 | Courses are bullet lists that wrap across lines; topic sub-lists ("Community, Health, and Safety:") and the B.S.P.A. degree core run together, so majors come out with 64–367 groups where the bulletin has about 10. Environmental Management came closest: its "six courses" and "one of three courses" groups were right, its topic electives were not. |
-| Public Health (`phb-pdf.pdf`) | 8 of 39 | Most majors are "Bachelor of Science in Applied Health Science, <major>" headings split over two or three lines; minors use names that differ from the quiz. Not compared further. |
-| Education (`educ-ugrad-pdf.pdf`) | 6 of 17 | Majors are "Bachelor of Science in Education/<area>" across several lines, with content areas pointing to the College bulletin. Not compared further. |
-| Music (`music-pdf.pdf`) | 5 of 43 | Instrument majors share one "Performance, Orchestral Instrument or Guitar" degree, and requirements are lessons and ensembles taken every semester ("1-1-1-1 cr."), which the planner can't represent. Courses have no department prefix (the collector adds MUS-). |
+| O'Neill | 29 | Majors: Arts Management, Environmental Science, Environmental Management, Human Resource Management, Law and Public Policy, Management, Nonprofit Management and Leadership, Policy Analysis, Public Financial Management, Public Management and Leadership, Healthcare Management and Policy. Minors: Arts Management, Education Policy, Environmental Management, Environmental Science, Environmental Science and Health, Healthcare Management and Policy, Homeland Security, Human Resource Management, Information Systems, Law and Public Policy, Nonprofit Management and Leadership, Policy Studies, Public Financial Management, Public Management and Leadership, Urban Planning and Community Development. Certificates: Healthcare Management and Policy, Public Management and Leadership, Urban Studies |
+| Public Health | 17 | Majors: Dietetics, Youth Development, Sport Marketing and Management, Community Health, Environmental Health, Epidemiology, Human Development and Family Studies. Minors: Epidemiology, Event Planning, Exercise Science, Fitness Instruction, Environmental Health, Hospitality Services, Obesity and Health, Public Health, Recreational Sport Management, Youth Development |
+| Education | 3 | Elementary Education, Elementary Special Education, Early Childhood Education |
+| Music | 0 | See below |
 
-## What a second pass needs
+## What still fails
 
-- A parser per PDF that follows its own heading and list layout, instead of the shared line parser.
-- O'Neill: split the B.S.P.A. and B.S.H.M.P. degree cores from each major, and read "N of the following" across topic sub-lists.
-- Public Health and Education: match multi-line degree headings, and map their names to the quiz's.
-- Music: a way to plan a course every semester (lessons, ensembles), which is a planner change, not only data.
+- **Music (none ship).** The core 27 credits parse correctly now, but the music education degrees list their methods courses straight after the core with no heading, and the PDF text runs School of Education codes into Music ones ("EDUC M482" reads as MUS-M 482). Performance degrees are mostly lessons and ensembles taken every semester, which the planner holds once. Shipping these would plan the wrong courses, so Music majors keep department picks.
+- **Public Health:** Exercise Science (communications "one course from two of three areas" and in-major electives), Parks, Recreation and the Outdoors (its focus list runs into the next section), Sexual and Reproductive Health and Tourism, Hospitality and Event Management (concentrations and section totals don't match), Nutrition Science, Global Health, Safety Management, Recreational Therapy (cores incomplete), and the Safety, Nutrition, Healthy Aging, Personal Well-Being and Human Sexuality minors.
+- **Education:** Secondary Education and World Languages Education are umbrellas over content-area tracks (Mathematics, Chemistry, Spanish…) that the quiz doesn't ask for; Visual Arts Education lists every studio course where the PDF means a selection.
+- **O'Neill:** Leadership, Advocacy, and Public Service and Public and Environmental Affairs minors (their "two of the following" list runs into prose).
 
-The collector already reads all four PDFs (macOS PDFKit) and lists every unchecked program in `scripts/collect/raw/report.txt`.
+## First pass (2026-12-01)
+
+The shared line parser couldn't follow wrapped bullets, multi-line degree headings or Music's every-semester lessons, so no PDF program shipped.

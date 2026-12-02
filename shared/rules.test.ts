@@ -81,6 +81,13 @@ describe("free planner", () => {
     const rush = await buildRoadmap({ mode: "interests", text: "design", profile: { ...p, year: "Senior", gradTerm: "Spring 2027" } }, rank, now, catalog, { major: info });
     expect(rush.plan.semesters).toHaveLength(1);
     expect(rush.plan.ask_advisor.some((a) => /didn't fit before graduation/.test(a.why))).toBe(true);
+    // A class reported as not fitting is never also in the plan (it can be planned earlier as an interest class).
+    const kelley = reqs.programs.find((x) => x.id === "KELLEY-MGMTBSB");
+    for (const r of [rush, await buildRoadmap({ mode: "interests", text: "leadership teams organizations", profile: { ...p, major: "Management", year: "Freshman", gradTerm: "Spring 2030" } }, rank, now, catalog, { major: kelley })]) {
+      const planned = new Set(items(r.plan).map((i) => i.code));
+      const notFit = r.plan.ask_advisor.filter((a) => /didn't fit/.test(a.why)).flatMap((a) => a.need.match(/[A-Z]{2,5}-[A-Z] \d{3}/g) ?? []);
+      expect(notFit.filter((c) => planned.has(c))).toEqual([]);
+    }
     // Written requirements go to Ask your advisor.
     expect(plan.ask_advisor.some((a) => /minor, certificate, or additional degree/i.test(`${a.need} ${a.why}`))).toBe(true);
   });

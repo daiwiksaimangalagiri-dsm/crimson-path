@@ -35,8 +35,8 @@
 
 ## 8. Read the PDF bulletins properly (requested 2026-12-02)
 
-- [ ] 8.1 Replace the shared PDF line reader with a parser per PDF (O'Neill, Public Health, Education, Music) that follows its own headings and lists. Requirements taken every semester (Music lessons and ensembles) become advisor-check groups, since the planner holds each course once
-- [ ] 8.2 Hand-check every PDF major and five minors per PDF against the PDF; ship the ones that pass and list failures in `pdf-check.md`. Verify `npm run check` and a roadmap for one major per school
+- [x] 8.1 Replace the shared PDF line reader with a parser per PDF (O'Neill, Public Health, Education, Music) that follows its own headings and lists. Requirements taken every semester (Music lessons and ensembles) become advisor-check groups, since the planner holds each course once
+- [x] 8.2 Hand-check every PDF major and five minors per PDF against the PDF; ship the ones that pass and list failures in `pdf-check.md`. Verify `npm run check` and a roadmap for one major per school
 
 ## 9. Check every program (requested 2026-12-02)
 

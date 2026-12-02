@@ -18,6 +18,7 @@ Status (2026-11-28): the prototype is live at https://daiwiksaimangalagiri-dsm.g
 | OpenSpec | 1.14.0 | Specs, designs, tasks | `npm install -g @fission-ai/openspec@1.14.0` | `openspec --version` |
 | Google Chrome | any current | Browser tests and Playwright MCP | https://google.com/chrome | opens |
 | Claude Code | current | AI pair; runs the `lead` agent | https://claude.com/claude-code | `claude --version` |
+| Swift (Xcode Command Line Tools) | 6.3.3 | Reads the PDF bulletins with macOS's built-in PDFKit when collecting degree requirements. Only needed to re-collect; the site doesn't use it | `xcode-select --install` | `swiftc --version` |
 
 Machine used for these versions: macOS 26 (Darwin 25.6.0).
 
@@ -87,6 +88,8 @@ Not built yet (rebuild task 6.2); Print or save as PDF covers export for now. Ou
 | `shared/data/programs.json` | IU Bloomington majors (IU's public degree API) and minors (College of Arts and Sciences bulletin, including minors from other schools) | `node scripts/collect/programs.ts` (no login; fails loudly if the sources change) |
 | `shared/data/terms.json` | Known term dates (Spring 2027 only so far) | Edit by hand from the Registrar's academic calendar |
 | `web/public/course-vectors.bin`, `shared/data/program-depts.json` | Meaning vectors for every course, and each major's and minor's two closest departments | `node scripts/collect/vectors.ts` after any change to `courses.json` (downloads the ~25MB model once; about 30 seconds) |
+| `web/public/requirements.json` | 2026–27 degree requirements for 333 programs: every College of Arts and Sciences major, minor and certificate (bulletin.college.indiana.edu, 274 program pages plus track pages), Luddy majors, minors and certificates (bulletins.iu.edu/iub/sice), and Kelley majors, co-majors, minors, certificates and the BIDS joint degree (bulletin.kelley.iu.edu). Loaded by the browser only when needed (767 KB, 83 KB compressed) | `node scripts/collect/requirements.ts` (no login; downloads pages once into `scripts/collect/raw/bulletins/`, add `--refresh` to download again; prints unmatched quiz programs to `scripts/collect/raw/report.txt`). Mac only, for the PDF step |
+| Education, Music, O'Neill, Public Health requirements | 2026–27 PDF bulletins on bulletins.iu.edu | Read by the same command but not shipped: none passed the hand check yet (`openspec/changes/degree-requirements/pdf-check.md`) |
 | Clubs, events, internships | Planned: beINvolved, IU events, Handshake exports | Not collected yet (rebuild tasks 5.1–5.3); the app sends these to Ask your advisor |
 
 ## 7b. Free planner and public site

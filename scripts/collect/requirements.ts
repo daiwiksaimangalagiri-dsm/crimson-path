@@ -1,0 +1,483 @@
+// Collects 2026–27 IU Bloomington degree requirements into shared/data/requirements.json.
+// Run: node scripts/collect/requirements.ts   (add --refresh to download pages again instead of using the cache)
+// Sources (public, no login):
+//   College of Arts and Sciences program pages   bulletin.college.indiana.edu/programs/4268/<code>/
+//   Luddy                                         bulletins.iu.edu/iub/sice/2026-2027/undergraduate/degree-programs/
+//   Kelley                                        bulletin.kelley.iu.edu/Undergrad/Degree?year=2026-2027
+//   Education, Music, O'Neill, Public Health PDFs bulletins.iu.edu/.../2026-2027/<school>-pdf.pdf
+// PDFs are read with macOS PDFKit (scripts/collect/pdftext.swift), so this script runs on a Mac.
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+
+const UA = { "user-agent": "CrimsonPath prototype data collector" };
+const CACHE = "scripts/collect/raw/bulletins";
+const REFRESH = process.argv.includes("--refresh");
+
+// Downloads a page once and keeps it, so parsing can be rerun without hitting the bulletins again.
+export async function get(url: string, binary = false): Promise<string> {
+  mkdirSync(CACHE, { recursive: true });
+  const file = `${CACHE}/${createHash("sha256").update(url).digest("hex").slice(0, 16)}${binary ? ".pdf" : ".html"}`;
+  if (!REFRESH && existsSync(file)) return binary ? file : readFileSync(file, "utf8");
+  await new Promise((r) => setTimeout(r, 300)); // one request at a time, gently
+  const res = await fetch(url, { headers: UA });
+  if (!res.ok) throw new Error(`GET ${url} failed with ${res.status}`);
+  const body = Buffer.from(await res.arrayBuffer());
+  writeFileSync(file, body);
+  return binary ? file : body.toString("utf8");
+}
+
+// Text of a PDF, one string, through macOS PDFKit (compiled once into the cache folder).
+export function pdfText(file: string): string {
+  const bin = `${CACHE}/pdftext`;
+  if (!existsSync(bin)) execFileSync("swiftc", ["-O", "scripts/collect/pdftext.swift", "-o", bin]);
+  return execFileSync(bin, [file], { maxBuffer: 64 * 1024 * 1024 }).toString("utf8");
+}
+
+// ---- Parsing shared by every source ----
+
+import { JSDOM } from "jsdom";
+import { catalog } from "../../shared/catalog.ts";
+import { normName, RequirementsSchema, type Group, type Program } from "../../shared/requirements.ts";
+
+const WORDS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15 };
+const num = (s: string): number => WORDS[s.toLowerCase()] ?? Number(s);
+const CODE = /\b([A-Z]{2,5})[- ]?([A-Z])[- ]?(\d{3})\b/g;
+const LEVEL_TEXT = /\b([A-Z]{2,5})-([A-Z]) (\d)XX\b/g;
+const RANGE_TEXT = /\b([A-Z]{2,5})(?:-([A-Z]))? (\d)\d\d\s*[–-]\s*(\d)\d\d\b/g;
+// Policies (grades, residency, campus, level totals) are kept as notes, not as classes to plan.
+export const POLICY = /grade|GPA|residen|campus|must be (completed|taken|earned)|in the (major|minor|certificate) must|at the 300|upper[- ]division|outside of|Addenda|apply and|admi(t|ssion)|double[- ]count|pass\/fail|repeat|approved by|individualized|exception/i;
+const ws = (s: string) => s.replace(/\s+/g, " ").trim();
+export const log: string[] = []; // flattened options and anything a person should look at
+
+// Course codes and ranges in a piece of text. Ranges ("Any ENG-L 300–399", "PSY 300-499") are kept as ranges.
+export function codesIn(raw: string): { courses: string[]; ranges: string[]; missing: string[] } {
+  // Prerequisites ("P: BUS-F 370", "(P: MATH-M 118)", "R: ...") name other courses; they aren't options.
+  const text = raw.replace(/\((?:P|R|C|P\/C)\s*:[^)]*\)/g, " ").replace(/\b(?:P|R|C|P\/C)\s*:\s.*$/gm, " ");
+  const ranges = [
+    ...[...text.matchAll(RANGE_TEXT)].map((m) => `${m[1]}${m[2] ? `-${m[2]}` : ""} ${m[3]}00-${m[4]}99`),
+    ...[...text.matchAll(LEVEL_TEXT)].map((m) => `${m[1]}-${m[2]} ${m[3]}00-${m[3]}99`), // "MATH-M 3XX"
+  ];
+  const rest = text.replace(RANGE_TEXT, " ").replace(LEVEL_TEXT, " ");
+  const all = [...new Set([...rest.matchAll(CODE)].map((m) => `${m[1]}-${m[2]} ${m[3]}`))];
+  return { courses: all.filter((c) => catalog.byCode.has(c)), ranges: [...new Set(ranges)], missing: all.filter((c) => !catalog.byCode.has(c)) };
+}
+
+// "One (1) course", "Three courses", "6 credit hours", "At least 15 credit hours" → what the group needs.
+export function needOf(text: string, listed: number): Group["need"] {
+  const cr = /(\d+(?:\.\d+)?|\b[a-z]+\b)\s*(?:\(\d+\)\s*)?(?:additional\s+)?credit(?:s\b|\s+hours?)/i.exec(text);
+  if (cr?.[1] && num(cr[1]) > 0) return { kind: "credits", n: num(cr[1]) };
+  const co = /\b(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen)\b\s*(?:\(\d+\)\s*)?(?:additional\s+|more\s+)?(?:[a-z-]+\s+){0,2}?(?:courses?|of the following|following|from|class(?:es)?)\b/i.exec(text);
+  if (co?.[1]) { const n = num(co[1]); return listed && n >= listed ? { kind: "all" } : { kind: "courses", n }; }
+  if (/\b(or|one of)\b/i.test(text) && listed > 1) return { kind: "courses", n: 1 };
+  return { kind: "all" };
+}
+
+export function group(title: string, needText: string, body: string): Group {
+  const found = codesIn(body);
+  const listed = found.courses.length + found.missing.length;
+  // "45 hours including the core courses, drawn from the following list" counts other groups too: an advisor checks it.
+  if ((!listed && !found.ranges.length) || /\bincluding\b/i.test(needText)) return { title, need: { kind: "text" }, courses: [], ranges: [], missing: [], text: ws(`${needText} ${body}`).slice(0, 1000) };
+  let need = needOf(needText, found.ranges.length ? 0 : listed);
+  if (need.kind === "all" && found.ranges.length) need = { kind: "courses", n: 1 };
+  return { title, need, ...found, text: "" };
+}
+
+// ---- College of Arts and Sciences ----
+
+const COLLEGE = "https://bulletin.college.indiana.edu";
+
+async function collegeCodes(): Promise<string[]> {
+  const codes = new Set<string>();
+  for (let s = 1; s < 60; s++) {
+    const found = [...(await get(`${COLLEGE}/programs/?bulletin-filter-start=${s}`)).matchAll(/\/programs\/4268\/([A-Za-z0-9_-]+)\//g)].map((m) => m[1] ?? "");
+    const before = codes.size;
+    found.forEach((c) => codes.add(c));
+    if (codes.size === before) break;
+  }
+  return [...codes].filter((c) => !c.endsWith("-PATH")); // pathways are advising tracks, not programs
+}
+
+const typeOf = (code: string, name: string): Program["type"] =>
+  /MIN$/.test(code) || /^Minor/i.test(name) ? "minor" : /CRT|CR\d?$/.test(code) || /Certificate/i.test(name) ? "certificate" : "major";
+
+export function parseCollege(code: string, url: string, html: string, parent?: { name: string; track: string }): Program {
+  const d = new JSDOM(html).window.document;
+  d.querySelectorAll(".rvt-dialog, button, svg").forEach((e) => e.remove());
+  const name = parent?.name ?? ws(d.querySelector("h1")?.textContent ?? code);
+  const root = d.querySelector("#tab-cred_tabs_reqs-tab_1") ?? [...d.querySelectorAll("h2")].find((h) => ws(h.textContent ?? "") === "Requirements")?.parentElement;
+  if (!root) throw new Error(`${url}: no Requirements section`);
+  const groups: Group[] = [];
+  const notes: string[] = [];
+  const own = (li: Element) => ws([...li.childNodes].filter((n) => n.nodeType === 3 || ["STRONG", "EM", "A", "SPAN", "B"].includes((n as Element).tagName)).map((n) => n.textContent).join(" "));
+  const kids = (el: Element, tag: string) => [...el.children].filter((c) => c.tagName === tag);
+
+  const item = (li: Element, prefix: string): void => {
+    const title = ws(kids(li, "STRONG")[0]?.textContent ?? "").replace(/[.:]$/, "");
+    const full = prefix && title ? `${prefix}: ${title}` : title || prefix;
+    const text = own(li);
+    const needText = text.replace(kids(li, "STRONG")[0]?.textContent ?? "", "");
+    const lists = kids(li, "UL").filter((u) => /bulletin-course-list/.test(u.className));
+    const subs = kids(li, "OL");
+    const options = kids(li, "UL").filter((u) => !/bulletin-course-list/.test(u.className));
+    if (lists.length) {
+      groups.push(group(full || "Courses", needText, lists.map((u) => u.textContent ?? "").join("\n")));
+    } else if (subs.length) {
+      subs.forEach((o) => kids(o, "LI").forEach((x) => item(x, full)));
+    } else if (options.length) {
+      const opts = options.flatMap((o) => kids(o, "LI"));
+      const first = opts[0];
+      if (first) {
+        log.push(`${code} "${full}": ${opts.length} options, planned with the first (${ws(own(first)).slice(0, 60)})`);
+        if (kids(first, "STRONG").length || kids(first, "UL").length || kids(first, "OL").length) item(first, full);
+        else groups.push(group(full, needText, first.textContent ?? ""));
+      }
+    } else if (POLICY.test(text)) {
+      notes.push(text);
+    } else {
+      groups.push(group(full || "Requirement", needText, text.replace(title, "")));
+    }
+  };
+  const top = root.querySelector("ol");
+  if (top) kids(top, "LI").forEach((li) => item(li, ""));
+  const intro = ws(root.textContent ?? "");
+  const credits = /requires at least (\d+) credit hours/i.exec(intro)?.[1];
+  const degree = /\(([^)]*Bachelor[^)]*|[^)]*Certificate[^)]*)\)/.exec(name)?.[1] ?? "";
+  return { id: code, name, type: typeOf(code, name), degree, track: parent?.track ?? "", school: "College of Arts and Sciences", url, credits: credits ? Number(credits) : null, checked: true, groups, notes };
+}
+
+export async function college(): Promise<Program[]> {
+  const out: Program[] = [];
+  for (const code of await collegeCodes()) {
+    const url = `${COLLEGE}/programs/4268/${code}/`;
+    const html = await get(url);
+    // Programs split into tracks keep requirements on each track's page.
+    const tracks = [...new Set([...html.matchAll(/href="\/programs\/4268\/([A-Za-z0-9_-]+)"/g)].map((m) => m[1] ?? "").filter((t) => t !== code))];
+    if (/<h2>Requirements<\/h2>/.test(html) || !tracks.length) { out.push(parseCollege(code, url, html)); continue; }
+    const name = ws(new JSDOM(html).window.document.querySelector("h1")?.textContent ?? code);
+    for (const t of tracks) {
+      const tUrl = `${COLLEGE}/programs/4268/${t}/`;
+      const tHtml = await get(tUrl);
+      const track = ws(new JSDOM(tHtml).window.document.querySelector("h1")?.textContent ?? t);
+      out.push(parseCollege(t, tUrl, tHtml, { name, track }));
+    }
+    log.push(`${code}: ${tracks.length} tracks, planned with the first (${tracks[0]})`);
+  }
+  return out;
+}
+
+// ---- Free-form pages and PDF text (Luddy, Kelley, Education, Music, O'Neill, Public Health) ----
+
+export type Line = { text: string; heading: boolean };
+const QUANT = /\b(one|two|three|four|five|six|seven|eight|nine|ten|\d+)\b\s*(\(\d+\)\s*)?(additional\s+)?(of the following|courses?\b.*:|credit(s|\s+hours?)\b.*(from|:|follow)|from the following)|\b(select|choose|complete)\b.*\b(from|of)\b|\ball (of )?the following|\bthe following (two|three|four|\d+) courses|\bone of\b|\bfrom the following\b|\bfollowing list\b/i;
+const hasCode = (s: string) => /\b[A-Z]{2,5}[- ]?[A-Z][- ]?\d{3}\b/.test(s);
+
+// Turns ordered lines into groups: a counted line ("Select 6 credit hours from the following:") opens a group that
+// the course lines under it fill; a course line on its own is a required course ("X or Y" means one of them).
+export function parseLines(lines: Line[]): { groups: Group[]; notes: string[] } {
+  const groups: Group[] = [];
+  const notes: string[] = [];
+  let heading = "";
+  let open: { title: string; need: string; body: string[] } | null = null;
+  const flush = () => {
+    // A list has lines that start with a course ("CSCI-C 335 Computer Structures"); a sentence that only mentions one is text.
+    const isList = open?.body.some((l) => /^\s*(?:•\s*)?(?:\d+\.\s*)?(?:Any\s+)?[A-Z]{2,5}[- ]?[A-Z][- ]?\d(?:\d\d|XX)\b/.test(l)) ?? false;
+    if (open && !isList && open.body.length) groups.push({ title: open.title || "Requirement", need: { kind: "text" }, courses: [], ranges: [], missing: [], text: ws(`${open.need} ${open.body.join(" ")}`).slice(0, 1000) });
+    else if (open && open.body.some(hasCode)) groups.push(group(open.title || "Courses", open.need, open.body.join("\n")));
+    else if (open && !(open.body.length === 0 && /:\s*$/.test(open.need))) groups.push(group(open.title || "Requirement", open.need, open.body.join("\n")));
+    open = null;
+  };
+  for (const { text, heading: isHeading } of lines) {
+    const t = ws(text);
+    if (!t) continue;
+    // A counted line opens a group only when it reads as an instruction; "One 3 credit hour INFO course" inside a list is an option,
+    // and a course line may say "complete with a grade of C".
+    const counted = QUANT.test(t) && (/:\s*$/.test(t) || /follow|select|choose|complete|fulfill|fullfill/i.test(t)) && !(hasCode(t) && open);
+    if (open && open.body.length && !hasCode(t) && !counted && /:$/.test(t) && t.length < 80) continue; // a topic label inside a list
+    if (isHeading && !hasCode(t) && !counted) {
+      flush();
+      if (POLICY.test(t) && !/honors/i.test(t)) { notes.push(t); continue; }
+      heading = t.replace(/[.:]$/, "");
+      continue;
+    }
+    if (/\bwith honors\b|honors (program|degree|track)/i.test(heading)) continue; // honors versions aren't the standard degree
+    if (counted && !(open && open.body.length === 0)) {
+      flush();
+      open = { title: isHeading ? t.replace(/^\d+\.\s*/, "").slice(0, 120) : heading, need: t, body: hasCode(t) ? [t] : [] };
+      continue;
+    }
+    if (counted && open) { open.need += ` ${t}`; continue; }
+    if (hasCode(t)) {
+      if (open) { open.body.push(t); continue; }
+      const code = /\b[A-Z]{2,5}[- ]?[A-Z][- ]?\d{3}\b/.exec(t)?.[0] ?? t;
+      groups.push(group(heading ? `${heading}: ${code}` : code, / or /i.test(t) ? "one of" : "", t));
+      continue;
+    }
+    // A short label inside a list ("Business courses") keeps the list going; a sentence ends it.
+    if (open && open.body.length && (t.length > 140 || /\.$/.test(t))) flush();
+    if (POLICY.test(t) && t.length < 400) notes.push(t);
+  }
+  flush();
+  return { groups: groups.filter((g) => g.need.kind !== "text" || g.text.length > 0), notes };
+}
+
+// Lines of an HTML page in reading order: headings and the text of each block that holds no other block.
+export function htmlLines(html: string, scope = "body"): Line[] {
+  const d = new JSDOM(html).window.document;
+  d.querySelectorAll("script, style, nav, header, footer, .rvt-dialog, button, svg").forEach((e) => e.remove());
+  const root = d.querySelector(scope) ?? d.body;
+  const BLOCK = "H1,H2,H3,H4,H5,H6,P,LI,TR,DT,DD,DIV,TD,UL,OL,TABLE,SECTION";
+  const out: Line[] = [];
+  const walk = (el: Element) => {
+    const blocks = [...el.children].some((c) => BLOCK.includes(c.tagName));
+    if (blocks && el.tagName !== "TR") {
+      // Text sitting directly in a block that also holds blocks ("<li>BUS-A 310 … <ul><li>note</li></ul></li>").
+      const own = [...el.childNodes].filter((n) => n.nodeType === 3 || !BLOCK.includes((n as Element).tagName ?? "")).map((n) => n.textContent).join(" ");
+      if (ws(own)) out.push({ text: own, heading: false });
+    }
+    if (!blocks || el.tagName === "TR") out.push({ text: el.textContent ?? "", heading: /^H\d$/.test(el.tagName) || (el.tagName === "P" && el.children.length === 1 && el.children[0]?.tagName === "STRONG" && !hasCode(el.textContent ?? "")) });
+    else [...el.children].forEach(walk);
+  };
+  walk(root);
+  return out;
+}
+
+// ---- Luddy ----
+
+const LUDDY = "https://bulletins.iu.edu/iub/sice/2026-2027/undergraduate/degree-programs";
+const LUDDY_SCHOOL = "Luddy School of Informatics, Computing, and Engineering";
+// Each major's requirement page, from the degree programs index. Robotics (starts Fall 2027) has no requirements published
+// yet, and Business Intelligence and Data Science is collected from Kelley's joint degree page.
+const LUDDY_MAJORS: { id: string; name: string; degree: string; pages: string[] }[] = [
+  { id: "LUDDY-CE", name: "Computer Engineering", degree: "Bachelor of Science in Computer Engineering", pages: ["bs-computer-engineering/luddy-degree-and-major-requirements.shtml"] },
+  { id: "LUDDY-CS", name: "Computer Science", degree: "Bachelor of Science in Computer Science", pages: ["bs-computer-science/luddy-degree-major-req.shtml"] },
+  { id: "LUDDY-DS", name: "Data Science", degree: "Bachelor of Science in Data Science", pages: ["bs-data-science/luddy-degree-major-requirements.shtml"] },
+  { id: "LUDDY-INFO", name: "Informatics", degree: "Bachelor of Science in Informatics", pages: ["bs-informatics/luddy-degree-major-req.shtml"] },
+  { id: "LUDDY-ISE", name: "Intelligent Systems Engineering", degree: "Bachelor of Science in Intelligent Systems Engineering", pages: ["bs-intellgient-systems-engineering/luddy-degree-major-req.shtml"] },
+];
+
+export async function luddy(): Promise<Program[]> {
+  const out: Program[] = [];
+  for (const m of LUDDY_MAJORS) {
+    const lines: Line[] = [];
+    for (const page of m.pages) lines.push(...htmlLines(await get(`${LUDDY}/${page}`), "#main-content, main, #content"));
+    const { groups, notes } = parseLines(lines);
+    out.push({ id: m.id, name: m.name, type: "major", degree: m.degree, track: "", school: LUDDY_SCHOOL, url: `${LUDDY}/${m.pages[0]}`, credits: 120, checked: true, groups, notes });
+  }
+  out.push(...splitPrograms(htmlLines(await get(`${LUDDY}/certificates-minors.shtml`), "#content"), `${LUDDY}/certificates-minors.shtml`, LUDDY_SCHOOL, "LUDDY"));
+  return out;
+}
+
+// A page (or PDF) holding several programs, each starting at a heading such as "3. Minor in Data Science".
+const PROGRAM_HEAD = /^(?:\d+\.\s*)?((?:Specialized\s+)?(?:Minor|Certificate|Undergraduate Certificate)\s+in\s+.+)$/i;
+export function splitPrograms(lines: Line[], url: string, school: string, prefix: string): Program[] {
+  const out: Program[] = [];
+  let name = "";
+  let part: Line[] = [];
+  const done = () => {
+    if (!name) return;
+    const { groups, notes } = parseLines(part);
+    const credits = /(\d+)\s+credit hours/i.exec(part.map((l) => l.text).join(" "))?.[1];
+    const type = /^(?:Specialized\s+)?Minor/i.test(name) ? "minor" : "certificate";
+    out.push({ id: `${prefix}-${type.toUpperCase()}-${normName(name).replace(/ /g, "-").toUpperCase()}`, name, type, degree: "", track: "", school, url, credits: credits ? Number(credits) : null, checked: true, groups, notes });
+  };
+  for (const l of lines) {
+    const m = PROGRAM_HEAD.exec(ws(l.text));
+    if (l.heading && m?.[1]) { done(); name = ws(m[1]); part = []; continue; }
+    if (name) part.push(l);
+  }
+  done();
+  return out;
+}
+
+// ---- Kelley ----
+
+const KELLEY = "https://bulletin.kelley.iu.edu";
+const YEAR = "2026-2027";
+
+// Kelley pages put each requirement under an h4 ("Elective Accounting Courses (Choose one of the following)")
+// with one course per list item, prerequisites in <em>.
+export function parseKelley(html: string): { groups: Group[]; notes: string[] } {
+  const d = new JSDOM(html).window.document;
+  d.querySelectorAll("em, script, style").forEach((e) => e.remove());
+  const groups: Group[] = [];
+  const notes: string[] = [];
+  const LEAD = /^([A-Z]{2,5}-[A-Z] \d{3})/;
+  const ownText = (li: Element) => ws([...li.childNodes].filter((n) => n.nodeType === 3 || (n as Element).tagName !== "UL").map((n) => n.textContent).join(" "));
+  for (const h of d.querySelectorAll("h4")) {
+    const title = ws(h.textContent ?? "").replace(/[:\s]+$/, "");
+    // Honors I-Core is the honors alternative to Standard I-Core; substitutions and policies aren't requirements.
+    if (/substitution|additional information|other permitted|policies|required grades|^honors\b/i.test(title)) continue;
+    const box = h.closest(".rvt-row") ?? h.parentElement;
+    const lists = box ? [...box.querySelectorAll("ul")].filter((u) => u.parentElement?.tagName !== "LI") : [];
+    const required: string[] = [];
+    const prose: string[] = [];
+    for (const li of lists.flatMap((u) => [...u.children])) {
+      const own = ownText(li);
+      const nested = [...li.children].find((c) => c.tagName === "UL");
+      if (/^(or\b|accepted substitutes|note\b)/i.test(own)) continue;
+      if (nested && /one of|choose|select/i.test(own)) {
+        const opts = [...nested.children].map(ownText).filter((t) => LEAD.test(t) && !/^accepted/i.test(t)).map((t) => LEAD.exec(t)?.[1] ?? "");
+        if (opts.length) groups.push(group(own.replace(/:.*$/, "") || title, "one of", opts.join("\n")));
+        continue;
+      }
+      const code = LEAD.exec(own)?.[1];
+      if (code) required.push(code);
+      else if (own) prose.push(own);
+    }
+    if (required.length) {
+      const paren = /\(([^)]*)\)/.exec(title)?.[1] ?? "";
+      const g = group(title.replace(/\s*(\(|-{2,}|—).*$/, "") || title, /required|choose|select|from/i.test(paren) ? paren : "", required.join("\n"));
+      groups.push(g);
+    } else if (prose.length && !groups.length) {
+      groups.push({ title, need: { kind: "text" }, courses: [], ranges: [], missing: [], text: prose.join(" ").slice(0, 1000) });
+    }
+    notes.push(...prose.filter((t) => POLICY.test(t) && t.length < 400));
+  }
+  return { groups, notes };
+}
+
+export async function kelley(): Promise<Program[]> {
+  const school = "Kelley School of Business";
+  // Every Kelley major shares the degree core: I-Core prerequisites, other required courses and I-Core (General Education is planned separately).
+  const core = { groups: [] as Group[], notes: [] as string[] };
+  for (const n of [2, 3, 5]) {
+    const r = parseKelley(await get(`${KELLEY}/Undergrad/Degree/Detail/${n}?year=${YEAR}`));
+    core.groups.push(...r.groups);
+    core.notes.push(...r.notes);
+  }
+  const index = await get(`${KELLEY}/Undergrad/Degree/Majors?year=${YEAR}`);
+  const out: Program[] = [{ id: "KELLEY-BSB", name: "Business", type: "major", degree: "Bachelor of Science in Business", track: "", school, url: `${KELLEY}/Undergrad/Degree?year=${YEAR}`, credits: 120, checked: true, ...core }];
+  for (const m of index.matchAll(/href="\/Undergrad\/Plan\/Detail\?planCode=([A-Z]+)&amp;year=2026-2027">([^<]+)</g)) {
+    const [, plan, rawName] = m;
+    if (!plan || !rawName) continue;
+    const url = `${KELLEY}/Undergrad/Plan/Detail?planCode=${plan}&year=${YEAR}`;
+    const r = parseKelley(await get(url));
+    out.push({ id: `KELLEY-${plan}`, name: ws(rawName), type: "major", degree: "Bachelor of Science in Business", track: "", school, url, credits: 120, checked: true, groups: [...core.groups, ...r.groups], notes: [...core.notes, ...r.notes] });
+  }
+  // Minors and certificates for non-business students (no shared core).
+  const minors = await get(`${KELLEY}/Undergrad/Plan?year=${YEAR}`);
+  for (const m of minors.matchAll(/href="\/Undergrad\/Plan\/Detail\?planCode=([A-Z]+)&amp;year=2026-2027">([^<]+)</g)) {
+    const [, plan, rawName] = m;
+    if (!plan || !rawName) continue;
+    const url = `${KELLEY}/Undergrad/Plan/Detail?planCode=${plan}&year=${YEAR}`;
+    const type = plan.endsWith("MIN") ? "minor" : "certificate";
+    out.push({ id: `KELLEY-${plan}`, name: ws(rawName), type, degree: "", track: "", school, url, credits: null, checked: true, ...parseKelley(await get(url)) });
+  }
+  // Business Intelligence and Data Science: Kelley and Luddy's joint degree.
+  const bids = { groups: [] as Group[], notes: [] as string[] };
+  for (const n of [2, 3]) { const r = parseKelley(await get(`${KELLEY}/Undergrad/JointDegree/Detail/${n}?year=${YEAR}`)); bids.groups.push(...r.groups); bids.notes.push(...r.notes); }
+  out.push({ id: "KELLEY-BIDS", name: "Business Intelligence and Data Science", type: "major", degree: "Bachelor of Science in Business Intelligence and Data Science", track: "", school, url: `${KELLEY}/Undergrad/JointDegree?year=${YEAR}`, credits: 120, checked: true, ...bids });
+  return out;
+}
+
+// ---- PDF bulletins (Education, Music, O'Neill, Public Health) ----
+
+const PDFS = [
+  { key: "EDUC", school: "School of Education", url: "https://bulletins.iu.edu/iub/educ-ugrad/2026-2027/educ-ugrad-pdf.pdf", bare: "" },
+  { key: "MUS", school: "Jacobs School of Music", url: "https://bulletins.iu.edu/iub/music/2026-2027/music-pdf.pdf", bare: "MUS" },
+  { key: "SPEA", school: "O'Neill School of Public and Environmental Affairs", url: "https://bulletins.iu.edu/iu/spea-ugrad/2026-2027/spea-ugrad-pdf.pdf", bare: "" },
+  { key: "SPH", school: "School of Public Health", url: "https://bulletins.iu.edu/iub/phb/2026-2027/phb-pdf.pdf", bare: "" },
+];
+// Hand-checked against the PDF (see openspec/changes/degree-requirements/pdf-check.md). Everything else stays unchecked.
+const PDF_CHECKED = new Set<string>([]);
+
+// Where each quiz program from a school starts in its PDF: "Epidemiology Major", "Minor in Composition", "Arts Management Minor",
+// or a "Bachelor of ... in <name>" heading (which may wrap onto the next line).
+function pdfStarts(lines: string[], name: string, type: "major" | "minor"): number {
+  const n = normName(name);
+  const kind = type === "major" ? "major" : "minor";
+  for (let i = 0; i < lines.length; i++) {
+    const one = normName(lines[i] ?? "");
+    const two = normName(`${lines[i] ?? ""} ${lines[i + 1] ?? ""}`);
+    if (one === `${n} ${kind}` || one === `${kind} in ${n}` || one === `${kind} ${n}`) return i;
+    if (type === "major" && /^Bachelor\b/.test(lines[i] ?? "") && (two.endsWith(` in ${n}`) || two === `bachelor science in ${n}` || two.includes(` in ${n} `))) return i;
+  }
+  return -1;
+}
+
+export async function pdfs(): Promise<Program[]> {
+  const out: Program[] = [];
+  for (const src of PDFS) {
+    let text = pdfText(await get(src.url, true));
+    // Music lists courses without the department ("M407 Survey of Organ Literature"): add it so the catalog can match them.
+    if (src.bare) text = text.replace(/(^|[\s•(,])([A-Z])(\d{3})\b/g, `$1${src.bare}-$2 $3`);
+    // PDF text wraps long items: join a line onto the one before when that one is a bullet or numbered item still open
+    // (no closing "cr.)" yet) or when the line is only a continuation such as "(3 cr.)". Page footers are dropped.
+    const lines: string[] = [];
+    for (const raw of text.split("\n").map(ws).filter(Boolean)) {
+      if (/^[A-Z][a-z]+ \d{1,2}, \d{4} \d+$/.test(raw)) continue; // "June 12, 2026 11"
+      const prev = lines.at(-1) ?? "";
+      const openItem = /^(•|\d+\.)/.test(prev) && !/cr\.\)\s*\*?$|:$/.test(prev);
+      const continuation = /^\(?\d[\d.-]* cr\.\)|^\(|^[a-z]/.test(raw);
+      if (lines.length && !/^(•|\d+\.)/.test(raw) && (openItem || continuation)) lines[lines.length - 1] = `${prev} ${raw}`;
+      else lines.push(raw);
+    }
+    const wanted = [
+      ...programsFile.majors.filter((m) => m.school === src.school).map((m) => ({ name: m.name, type: "major" as const })),
+      ...programsFile.minors.filter((m) => m.school === src.school).map((m) => ({ name: m.name, type: "minor" as const })),
+    ];
+    const found = wanted.map((w) => ({ ...w, at: pdfStarts(lines, w.name, w.type) })).filter((w) => w.at >= 0);
+    const starts = [...new Set(found.map((w) => w.at))].sort((a, b) => a - b);
+    // Degree headings ("Bachelor of Science in Public Affairs") hold a core that each of their majors shares.
+    const degreeHeads = lines.map((l, i) => (/^Bachelor (of|Science|Arts)/.test(l) ? i : -1)).filter((i) => i >= 0);
+    const isHead = (l: string) => l.length < 70 && !hasCode(l) && !/[.,;]$/.test(l) && /^[A-Z]/.test(l) && l.split(" ").length <= 8;
+    const toLines = (from: number, to: number): Line[] => lines.slice(from, to).map((t) => ({ text: t, heading: isHead(t) }));
+    for (const w of found) {
+      const end = Math.min(starts.find((s) => s > w.at) ?? lines.length, w.at + 500);
+      const body = parseLines(toLines(w.at + 1, end));
+      let groups = body.groups;
+      if (w.type === "major") {
+        const deg = [...degreeHeads].reverse().find((d) => d < w.at && w.at - d < 1500);
+        const firstAfter = deg === undefined ? undefined : starts.find((s) => s > deg);
+        if (deg !== undefined && firstAfter === w.at && deg + 2 < w.at) {
+          // nothing between the degree heading and this major but the degree core: this major is the degree itself
+        } else if (deg !== undefined && firstAfter !== undefined && firstAfter < w.at && starts.every((s) => s <= deg || s >= firstAfter)) {
+          groups = [...parseLines(toLines(deg + 1, firstAfter)).groups.map((g) => ({ ...g, title: `Degree core: ${g.title}` })), ...groups];
+        }
+      }
+      const id = `${src.key}-${w.type.toUpperCase()}-${normName(w.name).replace(/ /g, "-").toUpperCase()}`;
+      if (out.some((p) => p.id === id)) continue;
+      out.push({ id, name: w.name, type: w.type, degree: "", track: "", school: src.school, url: src.url, credits: null, checked: PDF_CHECKED.has(id), groups, notes: body.notes });
+    }
+    log.push(`${src.key}: found ${found.length} of ${wanted.length} quiz programs in the PDF; missing: ${wanted.filter((w) => !found.some((f) => f.name === w.name && f.type === w.type)).map((w) => w.name).join("; ")}`);
+  }
+  return out;
+}
+
+// ---- Write the file and report what the quiz can't match ----
+
+import programsFile from "../../shared/data/programs.json" with { type: "json" };
+import { matchProgram } from "../../shared/requirements.ts";
+
+// Quiz names that differ from the bulletin's (quiz name → program id).
+const OVERRIDES: Record<string, string> = {
+  "Bosnian, Serbian, and Croatian (LLC BA)": "LLCBA_M05",
+  "Cognitive Sci (Psychology BA)": "PSYBA_M01",
+  "East Asian Languages & Cultures": "EALCCHTRK1",
+  "East Asian Languages and Cultures": "EALANMIN",
+  "Hispanic Literature and Culture (Spanish & Portuguese Major)": "SPANBA",
+  "Interdept Mathematics Major: Mathematics/Economics": "MATHBA_M01",
+  "Liberal Studies": "LBSTBLS",
+  "Relig Studies/African American &Afr Diaspora St (History BA)": "HISTBA_M05",
+};
+
+const OUT = "web/public/requirements.json"; // loaded on demand: too big to bundle (see design.md)
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const sources = [await college(), await luddy(), await kelley(), await pdfs()];
+  // Only checked programs ship; PDF programs wait for a hand check (pdf-check.md) and are listed in the report.
+  const all = sources.flat().sort((a, b) => a.id.localeCompare(b.id));
+  const programs = all.filter((p) => p.checked);
+  log.push(`Unchecked (not shipped): ${all.filter((p) => !p.checked).map((p) => `${p.id} (${p.groups.length} groups)`).join(", ")}`);
+  const ids = new Set<string>();
+  for (const p of programs) { if (ids.has(p.id)) throw new Error(`Duplicate program id ${p.id}`); ids.add(p.id); }
+  const file = RequirementsSchema.parse({ collectedAt: new Date().toISOString().slice(0, 10), year: YEAR, programs, overrides: OVERRIDES });
+  const json = `${JSON.stringify(file)}\n`;
+  writeFileSync(OUT, json);
+  const unmatched = (list: { name: string; degrees?: string[]; school: string }[], type: "major" | "minor") =>
+    list.filter((q) => !matchProgram(programs, q.name, type, q.degrees ?? [], OVERRIDES)).map((q) => `${q.name} (${q.school})`);
+  const um = unmatched(programsFile.majors, "major");
+  const un = unmatched(programsFile.minors, "minor");
+  console.log(JSON.stringify({ programs: programs.length, kb: Math.round(json.length / 1024), unmatchedMajors: um.length, unmatchedMinors: un.length }));
+  writeFileSync(`${CACHE}/../report.txt`, [`Unmatched majors (${um.length}):`, ...um, "", `Unmatched minors (${un.length}):`, ...un, "", "Flattened options and tracks:", ...log].join("\n"));
+}

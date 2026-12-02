@@ -27,4 +27,4 @@
 
 ## 6. Finish
 
-- [ ] 6.1 Document the sources and `node scripts/collect/requirements.ts` in `docs/setup.md`; update CLAUDE.md's file map. Verify `npm run check`, `npm run e2e`, `BASE_PATH=/crimson-path/ npm run build`, `openspec validate --all --strict`, and a live roadmap for Informatics and Economics in Chrome
+- [x] 6.1 Document the sources and `node scripts/collect/requirements.ts` in `docs/setup.md`; update CLAUDE.md's file map. Verify `npm run check`, `npm run e2e`, `BASE_PATH=/crimson-path/ npm run build`, `openspec validate --all --strict`, and a live roadmap for Informatics and Economics in Chrome

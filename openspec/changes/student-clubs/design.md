@@ -27,6 +27,9 @@ Found while building: most organizations meet during the academic year, so summe
 ### Decision: The student's own words first
 Found while building: in interests mode, quiz interests outweighed what the student pasted, so a photography lover got design clubs. The first two suggestions now come from the pasted text alone when it matches well (at least half the best match for it), then from the full profile. Counselor club lines are matched on the club clause only ("Join a UX club and look for an internship" → "UX"), and common short forms are expanded (UX, AI, PR…).
 
+### Decision: One clubs card with checkboxes (2026-12-02)
+The lead asked for all club recommendations in one place that doesn't change with the semester, and checkboxes to record which clubs the student joined. The per-semester "Clubs to try" lists are gone; one Clubs card sits below the semester panel and the same list is on Progress. Each club keeps its suggested semester in its line. `ClubPick.joined` (`.catch(false)`, so older saves load) holds the checkbox and saves with the roadmap like any other edit.
+
 ## Risks / Trade-offs
 
 - [beINvolved's endpoint changes] → the collector fails loudly; the checked-in file stays.

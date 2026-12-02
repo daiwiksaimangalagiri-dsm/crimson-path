@@ -198,7 +198,7 @@ const NICHE_ASK = /\b(frat|fraternit|sororit|greek|faith|church|christian|cathol
 const clubNorm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 
 export const clubPick = (c: Club, term: string, origin: ClubPick["origin"], why: string): ClubPick =>
-  ({ id: c.id, name: c.name, logo: c.logo, url: c.url, term, origin, why });
+  ({ id: c.id, name: c.name, logo: c.logo, url: c.url, term, origin, why, joined: false });
 
 // The best club for a query that passes `ok` and isn't taken, or undefined when nothing matches at all.
 // `scores` from index.rank(expand(query)), computed once per query.

@@ -356,8 +356,6 @@ label, .label { display: grid; gap: 6px; font-weight: 500; font-size: 12.5px; co
 .list.reqs b { display: block; font-weight: 500; }
 .list.reqs span > .muted, .list.reqs .req-state { display: block; font-size: 12.5px; }
 .list.reqs .req-state { color: var(--text-2); }
-.clubs { margin-top: 14px; }
-.clubs h3 { font-size: 12px; font-weight: 500; color: var(--text-3); text-transform: uppercase; letter-spacing: .04em; margin: 0 0 6px; }
 .club-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .club { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .club-logo { flex: none; width: 32px; height: 32px; border-radius: 6px; overflow: hidden; display: grid; place-items: center; background: var(--hover); color: var(--text-2); font-size: 11px; font-weight: 600; border: 1px solid var(--line); }
@@ -366,6 +364,8 @@ label, .label { display: grid; gap: 6px; font-weight: 500; font-size: 12.5px; co
 .club-main a { color: var(--text); font-weight: 500; text-decoration: none; overflow-wrap: anywhere; }
 .club-main a:hover { text-decoration: underline; }
 .club-main .muted { font-size: 12.5px; }
+.club input[type="checkbox"] { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
+.clubs-card { margin-top: 16px; }
 .list.advisor span .muted { display: block; }
 .progress-view > .foot-note { margin: 0; }
 

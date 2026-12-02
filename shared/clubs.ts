@@ -24,6 +24,7 @@ export const ClubPickSchema = z.object({
   term: z.string(),
   origin: z.enum(["counselor", "suggested"]).catch("suggested"),
   why: z.string().catch(""),
+  joined: z.boolean().catch(false), // the student checked that they joined it
 });
 export type ClubPick = z.infer<typeof ClubPickSchema>;
 

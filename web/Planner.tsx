@@ -210,9 +210,10 @@ export function Planner({ profile, onRetake, onEditTaken, onStartOver, onEditAns
               <>
                 <PageHeader built={built} onChange={keep} inputRef={titleInput} />
                 {view === "semesters" && <SemestersView built={built} profile={profile} term={term} selected={selected?.code ?? null}
-                  onTerm={(t) => transition(() => setTerm(t))} onSelect={(c) => select(c, "plan")} onProgress={() => go("progress")} />}
+                  onTerm={(t) => transition(() => setTerm(t))} onSelect={(c) => select(c, "plan")} onProgress={() => go("progress")}
+                  onClubs={(clubs) => keep({ ...built, plan: { ...built.plan, clubs } })} />}
                 {view === "map" && <CourseMapView cm={cm} profile={profile} selected={selected?.from === "map" ? selected.code : null} onSelect={(c) => select(c, "map")} />}
-                {view === "progress" && <ProgressView built={built} profile={profile} />}
+                {view === "progress" && <ProgressView built={built} profile={profile} onClubs={(clubs) => keep({ ...built, plan: { ...built.plan, clubs } })} />}
               </>
             )}
         </div>
@@ -375,8 +376,9 @@ function PageHeader({ built, onChange, inputRef }: { built: Built; onChange: (r:
 
 // ---- Semesters ----
 
-function SemestersView({ built, profile, term, selected, onTerm, onSelect, onProgress }: {
+function SemestersView({ built, profile, term, selected, onTerm, onSelect, onProgress, onClubs }: {
   built: Built; profile: Profile; term: string; selected: string | null; onTerm: (t: string) => void; onSelect: (code: string) => void; onProgress: () => void;
+  onClubs: (clubs: ClubPick[]) => void;
 }) {
   const { plan, mode } = built;
   const target = targetOf(profile);
@@ -433,10 +435,15 @@ function SemestersView({ built, profile, term, selected, onTerm, onSelect, onPro
                 </li>
               ))}
             </ul>
-            <ClubList clubs={plan.clubs.filter((c) => c.term === t.term)} />
           </section>
         );
       })}
+
+      <section className="card section clubs-card" aria-labelledby="sem-clubs">
+        <header className="sec-head"><Icon name="user" /><h2 id="sem-clubs">Clubs</h2><span className="sec-meta">{clubsMeta(plan.clubs)}</span></header>
+        <div className="sec-body"><ClubsList clubs={plan.clubs} onChange={onClubs} /></div>
+        <p className="foot-note">{CLUBS_NOTE}</p>
+      </section>
 
       <footer className="sem-foot">
         <span className="legend">
@@ -552,29 +559,31 @@ function ClubLogo({ club }: { club: ClubPick }) {
   );
 }
 
-function ClubRow({ club, showTerm = false }: { club: ClubPick; showTerm?: boolean }) {
+function ClubRow({ club, onJoined }: { club: ClubPick; onJoined: (joined: boolean) => void }) {
   return (
-    <li className="club">
+    <li className={`club${club.joined ? " joined" : ""}`}>
+      <input type="checkbox" checked={club.joined} onChange={(e) => onJoined(e.target.checked)} aria-label={`Joined ${club.name}`} />
       <ClubLogo club={club} />
       <span className="club-main">
         <a href={club.url} target="_blank" rel="noreferrer">{club.name}</a>
-        <span className="muted">{club.why}{showTerm ? ` ${club.term}.` : ""}</span>
+        <span className="muted">{club.why} Try it {club.term}.</span>
       </span>
       {club.origin === "counselor" && <i className="dot c" aria-label="Counselor's pick" />}
     </li>
   );
 }
 
-// "Clubs to try" under a semester's classes.
-function ClubList({ clubs }: { clubs: ClubPick[] }) {
-  if (!clubs.length) return null;
+// Every recommended club in one list, with a checkbox for the ones the student joined. Saved with the roadmap.
+function ClubsList({ clubs, onChange }: { clubs: ClubPick[]; onChange: (clubs: ClubPick[]) => void }) {
+  if (!clubs.length) return <p className="empty-line">No clubs yet. Ask the assistant to "find a club for photography", or browse beINvolved.</p>;
   return (
-    <div className="clubs">
-      <h3 id={`clubs-${clubs[0]?.term.replace(/\s/g, "-")}`}>Clubs to try</h3>
-      <ul className="club-list" aria-labelledby={`clubs-${clubs[0]?.term.replace(/\s/g, "-")}`}>{clubs.map((c) => <ClubRow key={c.id} club={c} />)}</ul>
-    </div>
+    <ul className="club-list">
+      {clubs.map((c) => <ClubRow key={c.id} club={c} onJoined={(joined) => onChange(clubs.map((x) => (x.id === c.id ? { ...x, joined } : x)))} />)}
+    </ul>
   );
 }
+const clubsMeta = (clubs: ClubPick[]) => (clubs.length ? `${clubs.filter((c) => c.joined).length} of ${clubs.length} joined` : "None yet");
+const CLUBS_NOTE = "From IU's beINvolved organization list. Check the ones you join; each name opens the club's page.";
 
 // A program's requirement groups with their status, for the Progress view.
 function RequirementList({ program, status, planned, profile }: { program: Program; status: GroupStatus[]; planned: { code: string; term: string }[]; profile: Profile }) {
@@ -644,7 +653,7 @@ function requirementSection(kind: "Major" | "Minor", name: string, program: Prog
 // One Progress section. Every section has the same shape, so new data only needs a new entry in `sections`.
 type ProgressSection = { id: string; title: string; icon: IconName; meta: string; wide?: boolean; body: ReactNode; note?: string };
 
-function ProgressView({ built, profile }: { built: Built; profile: Profile }) {
+function ProgressView({ built, profile, onClubs }: { built: Built; profile: Profile; onClubs: (clubs: ClubPick[]) => void }) {
   const { plan, mode } = built;
   const now = new Date();
   const all = plan.semesters.flatMap((t) => t.items);
@@ -715,11 +724,9 @@ function ProgressView({ built, profile }: { built: Built; profile: Profile }) {
     },
     {
       id: "clubs", title: "Clubs", icon: "user",
-      meta: plan.clubs.length ? `${plan.clubs.length} to try` : "None yet",
-      body: plan.clubs.length
-        ? <ul className="club-list">{plan.clubs.map((c) => <ClubRow key={c.id} club={c} showTerm />)}</ul>
-        : <p className="empty-line">No clubs yet. Ask the assistant to "find a club for photography", or browse beINvolved.</p>,
-      note: "From IU's beINvolved organization list. Logos load from beINvolved; each name opens the club's page.",
+      meta: clubsMeta(plan.clubs),
+      body: <ClubsList clubs={plan.clubs} onChange={onClubs} />,
+      note: CLUBS_NOTE,
     },
     {
       id: "notes", title: mode === "interests" ? "What you're interested in" : "What your counselor suggested", icon: "notes",

@@ -60,23 +60,31 @@ describe("roadmap", () => {
     expect(within(screen.getByRole("region", { name: "Clubs" })).getByText(/Your counselor suggested a UX club/)).toBeTruthy();
   });
 
-  it("shows clubs under each semester's classes, with logos or initials and beINvolved links", async () => {
+  it("lists every club on one card that stays put across semesters, with joined checkboxes that save", async () => {
     await build();
-    const panel = screen.getByRole("tabpanel", { name: /Spring 2027/ });
-    const clubs = within(panel).getByRole("list", { name: "Clubs to try" });
-    const items = within(clubs).getAllByRole("listitem");
-    expect(items).toHaveLength(2);
-    const link = within(items[0] ?? clubs).getByRole("link");
-    expect(link.getAttribute("href")).toMatch(/^https:\/\/beinvolved\.indiana\.edu\/organization\//);
-    for (const li of items) {
-      const img = li.querySelector("img");
-      if (img) {
-        expect(img.getAttribute("src")).toMatch(/^https:\/\/se-images\.campuslabs\.com\//);
-        expect(img.getAttribute("referrerpolicy")).toBe("no-referrer");
-        fireEvent.error(img); // a logo that fails to load shows initials instead
-      }
-      expect(li.querySelector(".club-logo")?.textContent ?? "x").toMatch(/^[A-Z0-9?]{0,2}$/);
-    }
+    const card = () => screen.getByRole("region", { name: "Clubs" });
+    const names = () => within(card()).getAllByRole("link").map((a) => a.textContent);
+    const all = names();
+    expect(all.length).toBe(4); // three semesters to Spring 2028: two to start, then one a semester
+    expect(screen.getByRole("tabpanel", { name: /Spring 2027/ }).querySelector(".club")).toBeNull(); // not inside a semester
+    fireEvent.click(screen.getByRole("tab", { name: /Fall 2027/ }));
+    expect(names()).toEqual(all); // switching semesters doesn't change the list
+    const first = within(card()).getAllByRole("listitem")[0] ?? card();
+    expect(within(first).getByRole("link").getAttribute("href")).toMatch(/^https:\/\/beinvolved\.indiana\.edu\/organization\//);
+    const img = first.querySelector("img");
+    if (img) { expect(img.getAttribute("referrerpolicy")).toBe("no-referrer"); fireEvent.error(img); }
+    expect(first.querySelector(".club-logo")?.textContent ?? "").toMatch(/^[A-Z0-9?]{0,2}$/);
+    const box = within(first).getByRole("checkbox", { name: /^Joined / });
+    expect((box as HTMLInputElement).checked).toBe(false);
+    fireEvent.click(box);
+    expect(within(card()).getByText(/1 of \d+ joined/)).toBeTruthy();
+    // Saved: a fresh mount shows it checked, and Progress shows the same.
+    cleanup();
+    mount();
+    const again = within(await screen.findByRole("region", { name: "Clubs" })).getAllByRole("checkbox")[0];
+    expect((again as HTMLInputElement).checked).toBe(true);
+    click(/^Progress/);
+    expect((within(screen.getByRole("region", { name: "Clubs" })).getAllByRole("checkbox")[0] as HTMLInputElement).checked).toBe(true);
   });
 
   it("plans from the major's requirements and keeps them collapsed under Progress", async () => {

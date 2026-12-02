@@ -15,3 +15,7 @@
 ## 4. Finish
 
 - [x] 4.1 Document the source and `node scripts/collect/clubs.ts` in `docs/setup.md` and CLAUDE.md. Verify all checks and the build
+
+## 5. One clubs list with checkboxes (requested 2026-12-02)
+
+- [x] 5.1 Replace per-semester club lists with one Clubs card on Semesters (and the same list on Progress), with a saved "Joined" checkbox per club. Verify `web/roadmap.test.tsx` (same list across semesters, checkbox saved after reload), `npm run e2e`, and screenshots at 375px and 1280px in light and dark

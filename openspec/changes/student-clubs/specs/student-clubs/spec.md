@@ -24,8 +24,16 @@ Each roadmap SHALL suggest clubs: two in the first semester and one in each late
 - **WHEN** a student who likes photography builds from interests
 - **THEN** a photography or arts club is among the suggestions
 
-### Requirement: Clubs show with their logos
-The Semesters view SHALL show each semester's clubs under its classes, and the Progress view SHALL have a Clubs section listing every club with its semester. Each club SHALL show its logo, loaded from beINvolved's image server without sending a referrer, or its initials when it has no logo or the logo fails to load, plus its name linking to its beINvolved page and why it fits.
+### Requirement: Clubs show with their logos, in one list the student can check off
+The Semesters view SHALL show every club in the roadmap in one Clubs card below the semester tabs; it SHALL NOT change when the student switches semesters. The Progress view SHALL show the same list. Each club SHALL show a "Joined" checkbox, its logo (loaded from beINvolved's image server without sending a referrer, or its initials when it has no logo or the logo fails to load), its name linking to its beINvolved page, why it fits and the semester it's suggested for. Checking a box SHALL save with the roadmap, and the card SHALL count how many clubs are joined (the lead asked on 2026-12-02 for one list with checkboxes instead of clubs inside each semester).
+
+#### Scenario: Same list on every semester
+- **WHEN** the student switches from Spring 2027 to Fall 2027
+- **THEN** the Clubs card lists the same clubs
+
+#### Scenario: Marking a club joined
+- **WHEN** the student checks the box next to a club and later reopens the roadmap
+- **THEN** the box is still checked, on Semesters and on Progress, and the card says "1 of N joined"
 
 #### Scenario: Missing logo
 - **WHEN** a club has no logo or its logo fails to load

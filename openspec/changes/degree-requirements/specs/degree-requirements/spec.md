@@ -22,7 +22,7 @@ The system SHALL hold the 2026–27 requirements for IU Bloomington majors, mino
 - **THEN** the requirements file comes out the same
 
 ### Requirement: Quiz programs are matched to their requirements
-The system SHALL match each major and minor offered in the quiz to its collected program. A major or minor with no match SHALL keep the department-based picks the planner uses today, and the Progress view SHALL say its requirements aren't in CrimsonPath yet.
+The system SHALL match each major and minor offered in the quiz to its collected program, preferring a program with at least one requirement it can plan. A major or minor with no match SHALL keep the department-based picks the planner uses today, and the Progress view SHALL say its requirements aren't in CrimsonPath yet.
 
 #### Scenario: Matched major
 - **WHEN** a student picks Informatics in the quiz

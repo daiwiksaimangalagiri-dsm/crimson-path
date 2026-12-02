@@ -40,4 +40,4 @@
 
 ## 9. Check every program (requested 2026-12-02)
 
-- [ ] 9.1 Add an audit to the collector that flags suspicious programs (no plannable group, sentence-like titles, codes in text groups, "all of" groups with many courses, needs larger than their options, required credits far above the program's total, stray notes). Fix parser patterns that repeat, and list what's left for the lead in `audit.md`. Verify the flag count before and after, and `npm run check`
+- [x] 9.1 Add an audit to the collector that flags suspicious programs (no plannable group, sentence-like titles, codes in text groups, "all of" groups with many courses, needs larger than their options, required credits far above the program's total, stray notes). Fix parser patterns that repeat, and list what's left for the lead in `audit.md`. Verify the flag count before and after, and `npm run check`

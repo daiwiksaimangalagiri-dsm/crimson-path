@@ -25,6 +25,8 @@ describe("requirements", () => {
     expect(matchProgram([ba, program], "Informatics", "major", ["Bachelor of Science"])?.id).toBe("TEST");
     expect(matchProgram([ba, program], "Informatics", "minor", [])).toBeUndefined();
     expect(matchProgram([program], "Info Science", "major", [], { "Info Science": "TEST" })?.id).toBe("TEST");
+    const empty = { ...program, id: "EMPTY", groups: [program.groups[3]].filter((g) => g !== undefined) }; // only a written requirement
+    expect(matchProgram([empty, program], "Informatics", "major", [])?.id).toBe("TEST");
   });
 
   it("expands ranges to catalog courses", () => {

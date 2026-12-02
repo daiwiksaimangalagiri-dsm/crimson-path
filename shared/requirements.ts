@@ -55,7 +55,8 @@ export const normName = (s: string): string => s.toLowerCase()
 export function matchProgram(programs: Program[], name: string, type: "major" | "minor", degrees: string[], overrides: Record<string, string> = {}): Program | undefined {
   const byId = overrides[name];
   if (byId) return programs.find((p) => p.id === byId);
-  const same = programs.filter((p) => p.checked && p.type === type && normName(p.name) === normName(name));
+  // A program whose page lists no courses (the College's pointer to a joint degree, say) can't plan anything: prefer one that can.
+  const same = programs.filter((p) => p.checked && p.type === type && normName(p.name) === normName(name) && p.groups.some((g) => g.need.kind !== "text"));
   return same.find((p) => degrees.some((d) => p.degree.startsWith(d))) ?? same[0];
 }
 

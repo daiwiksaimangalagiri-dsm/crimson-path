@@ -50,7 +50,7 @@ const CODE = /\b([A-Z]{2,5})[- ]?([A-Z])[- ]?(\d{3})\b/g;
 const LEVEL_TEXT = /\b([A-Z]{2,5})-([A-Z]) (\d)XX\b/g;
 const RANGE_TEXT = /\b([A-Z]{2,5})(?:-([A-Z]))? (\d)\d\d\s*[–-]\s*(\d)\d\d\b/g;
 // Policies (grades, residency, campus, level totals) are kept as notes, not as classes to plan.
-export const POLICY = /grade|GPA|residen|campus|must be (completed|taken|earned)|in the (major|minor|certificate) must|at the 300|upper[- ]division|outside of|Addenda|apply and|admi(t|ssion)|double[- ]count|pass\/fail|repeat|approved by|individualized|exception/i;
+export const POLICY = /grade|GPA|minimum (of )?[A-D][+-]?\s|residen|campus|must be (completed|taken|earned)|in the (major|minor|certificate) must|at the 300|upper[- ]division|outside of|Addenda|apply and|admi(t|ssion)|double[- ]count|pass\/fail|repeat|approved by|individualized|exception/i;
 const ws = (s: string) => s.replace(/\s+/g, " ").trim();
 export const log: string[] = []; // flattened options and anything a person should look at
 
@@ -69,7 +69,7 @@ export function codesIn(raw: string): { courses: string[]; ranges: string[]; mis
 
 // "One (1) course", "Three courses", "6 credit hours", "At least 15 credit hours" → what the group needs.
 export function needOf(text: string, listed: number): Group["need"] {
-  const cr = /(\d+(?:\.\d+)?|\b[a-z]+\b)\s*(?:\(\d+\)\s*)?(?:additional\s+)?credit(?:s\b|\s+hours?)/i.exec(text);
+  const cr = new RegExp(`(\\d+(?:\\.\\d+)?|\\b(?:${Object.keys(WORDS).join("|")})\\b)\\s*(?:\\(\\d+\\)\\s*)?(?:additional\\s+|total\\s+)?credit(?:s\\b|\\s+hours?)`, "i").exec(text);
   if (cr?.[1] && num(cr[1]) > 0) return { kind: "credits", n: num(cr[1]) };
   const co = /\b(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen)\b\s*(?:\(\d+\)\s*)?(?:additional\s+|more\s+)?(?:[a-z-]+\s+){0,2}?(?:courses?|of the following|following|from|class(?:es)?)\b/i.exec(text);
   if (co?.[1]) { const n = num(co[1]); return listed && n >= listed ? { kind: "all" } : { kind: "courses", n }; }
@@ -78,6 +78,8 @@ export function needOf(text: string, listed: number): Group["need"] {
 }
 
 export function group(title: string, needText: string, body: string): Group {
+  // "Additional courses as necessary to complete remaining requirements": the amount depends on the rest, so an advisor checks it.
+  if (/\bas (necessary|needed)\b.*\b(complete|fulfill|reach)\b/i.test(needText)) return { title, need: { kind: "text" }, courses: [], ranges: [], missing: [], text: ws(needText).slice(0, 1000) };
   const found = codesIn(body);
   const listed = found.courses.length + found.missing.length;
   // "45 hours including the core courses, drawn from the following list" counts other groups too: an advisor checks it.
@@ -131,6 +133,32 @@ export function parseCollege(code: string, url: string, html: string, parent?: {
     } else if (options.length) {
       const opts = options.flatMap((o) => kids(o, "LI"));
       const first = opts[0];
+      // "One (1) course from two (2) of the four (4) subfields": that many courses from the listed areas together.
+      // "Three (3) courses from one (1) of the following focal areas": that many from one area (the first is planned).
+      const across = new RegExp(`(${Object.keys(WORDS).join("|")}|\\d+)\\s*(?:\\(\\d+\\)\\s*)?courses?\\s+(?:each\\s+)?from\\s+(${Object.keys(WORDS).join("|")}|\\d+)\\s*(?:\\(\\d+\\)\\s*)?(?:of|different)`, "i").exec(needText);
+      if (across?.[1] && across[2] && opts.every((o) => kids(o, "UL").some((u) => /bulletin-course-list/.test(u.className)))) {
+        const per = num(across[1]);
+        const areas = num(across[2]);
+        const pool = areas > 1 ? opts : opts.slice(0, 1);
+        const g = group(full, "", pool.map((o) => o.textContent ?? "").join("\n"));
+        if (g.need.kind !== "text") g.need = { kind: "courses", n: per * areas };
+        groups.push(g);
+        log.push(`${code} "${full}": ${per} course(s) from ${areas} of ${opts.length} areas${areas > 1 ? ", any area counted" : ", planned from the first"}`);
+        return;
+      }
+      // "Two (2) additional courses:" or "15 credit hours:" over category lists: that many from all of them together.
+      const allLists = opts.length > 0 && opts.every((o) => o.querySelector("ul.bulletin-course-list-no-hide, ul[class*=bulletin-course-list]"));
+      const union = needOf(needText, 0);
+      if (allLists && /\bas needed|remaining requirement/i.test(needText)) {
+        groups.push({ title: full || "Electives", need: { kind: "text" }, courses: [], ranges: [], missing: [], text: ws(needText).slice(0, 1000) });
+        return;
+      }
+      if (allLists && union.kind !== "all" && !/\bof the following options\b/i.test(needText)) {
+        const g = group(full || "Electives", "", opts.map((o) => o.textContent ?? "").join("\n"));
+        if (g.need.kind !== "text") g.need = union;
+        groups.push(g);
+        return;
+      }
       if (first) {
         log.push(`${code} "${full}": ${opts.length} options, planned with the first (${ws(own(first)).slice(0, 60)})`);
         if (kids(first, "STRONG").length || kids(first, "UL").length || kids(first, "OL").length) item(first, full);
@@ -200,6 +228,9 @@ export function parseLines(lines: Line[]): { groups: Group[]; notes: string[] } 
     // and a course line may say "complete with a grade of C".
     const counted = QUANT.test(t) && (/:\s*$/.test(t) || /follow|select|choose|complete|fulfill|fullfill/i.test(t)) && !(hasCode(t) && open);
     if (open && open.body.length && !hasCode(t) && !counted && /:$/.test(t) && t.length < 80) continue; // a topic label inside a list
+    // A topic heading inside "Select one course from the following" ("Artificial Intelligence and Data Analytics") keeps the choice open.
+    if (open && (open.body.length || /:\s*$/.test(open.need)) && isHeading && !hasCode(t) && !counted && !POLICY.test(t) && t.length < 70 && !/^\d+\./.test(t)
+      && /\b(one|two|three|select|choose|from)\b/i.test(open.need) && !/\ball\b|\bthe following (required )?courses\b/i.test(open.need)) continue;
     if (isHeading && !hasCode(t) && !counted) {
       flush();
       if (POLICY.test(t) && !/honors/i.test(t)) { notes.push(t); continue; }
@@ -216,10 +247,18 @@ export function parseLines(lines: Line[]): { groups: Group[]; notes: string[] } 
     }
     if (counted && open) { open.need += ` ${t}`; continue; }
     if (/^(Prerequisites?|Notes?)\s*:/i.test(t)) continue; // about other courses, not a requirement
+    // "DSCI-D 321 Data Representation OR approved 3/400 level course ... including:" then "OR" and a list: one choice.
+    if (hasCode(t) && /\bOR\b.*including:?\s*$/.test(t)) { flush(); open = { title: heading || "Required courses", need: "one of", body: [t] }; continue; }
+    if (/^OR$/.test(t)) continue;
+    if (open?.need === "one of" && hasCode(t) && !/\bOR\b/.test(t) && /including:?\s*$/.test(open.body[0] ?? "")) {
+      // The list after "including" ends where a plain required course resumes: a course already listed, or the next instruction.
+      if (open.body.length > 1 && open.body.some((b) => b.slice(0, 10) === t.slice(0, 10))) { flush(); }
+      else { open.body.push(t); continue; }
+    }
     if (hasCode(t)) {
       if (open) { open.body.push(t); continue; }
       const code = /\b[A-Z]{2,5}[- ]?[A-Z][- ]?\d{3}\b/.exec(t)?.[0] ?? t;
-      groups.push(group(heading ? `${heading}: ${code}` : code, / or /i.test(t) ? "one of" : "", t));
+      groups.push(group(heading || "Required courses", / or /i.test(t) ? "one of" : "", t));
       continue;
     }
     // A short label inside a list ("Business courses") keeps the list going; a sentence ends it.
@@ -336,9 +375,9 @@ export function parseKelley(html: string): { groups: Group[]; notes: string[] } 
     }
     if (required.length) {
       // "(12 credit hours)" is a choice when the listed courses add up to more than that; "(9 credit hours)" over 9 credits is all of them.
-      const paren = /\(([^)]*)\)/.exec(title)?.[1] ?? "";
+      const paren = /\(([^)]*)\)?/.exec(title)?.[1] ?? "";
       const listed = required.reduce((a, c) => a + firstNum(catalog.byCode.get(c)?.[0]?.credits ?? "3"), 0);
-      const asked = Number(/(\d+(?:\.\d+)?)\s*credit/i.exec(paren)?.[1] ?? 0);
+      const asked = Number(/(\d+(?:\.\d+)?)\s*(?:total\s+)?credit/i.exec(paren)?.[1] ?? 0);
       const isChoice = /required|choose|select|from/i.test(paren) || (asked > 0 && listed > asked + 0.5);
       const g = group(title.replace(/\s*(\(|-{2,}|—).*$/, "") || title, isChoice ? paren : "", required.join("\n"));
       groups.push(g);
@@ -446,7 +485,7 @@ const anyCourse = (t: string): string[] => [...t.matchAll(/\bAny ([A-Z]{2,5})-([
 
 const COUNT = /\b(the following|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|\d{1,2})\b[^.]{0,40}?\b(of the following|following|courses?|credit hours?|credits)\b/i;
 const EVERY_TERM = /\beach (fall and spring )?semester|every semester|each term|\b\d(-\d){2,}\s*cr\b/i;
-const SKIP_SECTION = /^(Common Ground|General Education|General Electives|Admission|Minimum Hours|Overseas|Honors|Notes?|Grade|Academic Standing|Degree Requirements$|Suggested|Sample|Recommended|Four-Year|Thematic|Pathways?\b)|Pathways$|Plan of Study|Semester$|^Year \d|First-?$|^Special Opportunities|^Careers?$|^Program Learning|^Description of Program/i;
+const SKIP_SECTION = /^(Common Ground|General Education|General Electives|Admission|Minimum Hours|Overseas|Honors|Notes?|Grade|Academic Standing|Degree Requirements$|Suggested|Sample|Recommended|Four-Year|Thematic|Pathways?\b)|Pathways$|Plan of Study|Semester$|^Year \d|First-?$|^Special Opportunities|^Careers?$|^Program Learning|^Description of Program|^Additional Electives|\(if needed\)/i;
 
 // Turns one program's lines into groups.
 // - "The following courses:" then bullets: each bullet is required on its own ("X or Y": one of them).
@@ -522,7 +561,7 @@ export function parsePdfProgram(lines: string[]): { groups: Group[]; notes: stri
     }
     if (/^\d+\.\s/.test(line) && !item) skipBlock = false;
     if (/^\d+\.\s/.test(line)) skipBlock = false;
-    if (!item && /^(Thematic Pathways|Pathways)\b|^PATH [2-9]\b|^OPTION [2-9]\b|^Area of Concentration|^Minors offered/i.test(line)) { flush(); skipBlock = true; continue; }
+    if (!item && /^(Thematic Pathways|Pathways)\b|^PATH [2-9]\b|^OPTION [2-9]\b|^Area of Concentration|^Minors offered|^Additional Electives \(if needed\)|^Suggested\b/i.test(line)) { flush(); skipBlock = true; continue; }
     // OPTION 2 and later end at the next section heading ("Public Health Core (15 cr.)").
     if (skipBlock && !item && /^OPTION|\(\d+(-\d+)?\s*(cr|credit)/i.test(line) && !/^OPTION [2-9]/i.test(line) && line.length < 90) skipBlock = false;
     if (/^OPTION 1\b/i.test(line)) { flush(); open = { title: section.replace(/^~/, "") || "Option 1", need: { kind: "all" }, courses: [], ranges: [], each: true }; continue; }
@@ -532,7 +571,9 @@ export function parsePdfProgram(lines: string[]): { groups: Group[]; notes: stri
       if (/^\*|^Note:|^\(/.test(line)) continue;
       // "Up to six credit hours of any of the following" allows, it doesn't require: skip its list.
       if (/^Up to\b/i.test(line)) { flush(); section = `~${section.replace(/^~/, "")}`; continue; }
-      const heading = line.length < 90 && !CODE_AT.test(line) && !/[.;,]$/.test(line);
+      // A heading is a short label: not a policy ("A minimum grade of C- is required in each"), not part of a sentence ("Management. Graduation…").
+      const heading = line.length < 90 && !CODE_AT.test(line) && !/[.;,]$/.test(line) && !/\.\s/.test(line)
+        && !POLICY.test(line) && !/^(A |An |At least|Students|Graduation|This |These |If |All |Each |No )/.test(line);
       // "Arts Management Core (39 credit hours)": a section, its total in parentheses.
       if (heading && new RegExp(`\\((\\d+(\\.\\d+)?|${Object.keys(WORDS).join("|")})\\s*(credit|cr|courses?)`, "i").test(line) && !/following|complete|choose|select/i.test(line)) { flush(); section = line.replace(/\s*\(.*$/, ""); if (SKIP_SECTION.test(section)) section = `~${section}`; continue; }
       if (EVERY_TERM.test(line) && CODE_AT.test(line)) { flush(); groups.push({ title: section || "Every semester", need: { kind: "text" }, courses: [], ranges: [], missing: [], text: line.slice(0, 1000) }); continue; }
@@ -553,14 +594,16 @@ export function parsePdfProgram(lines: string[]): { groups: Group[]; notes: stri
       if (open && !open.each && !need && line.length < 80 && !CODE_AT.test(line) && (/^List \d|:$/.test(line) || /^•/.test(lines[idx + 1] ?? "") || /^•/.test(lines[idx + 2] ?? "") && (lines[idx + 1] ?? "").length < 60)) continue;
       if (open && anyCourse(line).length) { open.ranges.push(...anyCourse(line)); continue; }
       if (heading) { flush(); section = line.replace(/\s*\([^)]*credit[^)]*\)\s*$/i, "").replace(/:$/, ""); if (SKIP_SECTION.test(section)) section = `~${section}`; continue; }
-      if (POLICY.test(line) && line.length < 400) notes.push(line);
+      // A rule worth showing is a sentence, not a label ("Admission", "GPA Requirement", "Language Arts (2.0 GPA)").
+      if (POLICY.test(line) && line.length < 400 && line.length > 40 && /\s\S+\s\S+\s/.test(line)) notes.push(line);
       continue;
     }
     if (section.startsWith("~")) continue; // Common Ground and similar: planned elsewhere
     if (/^\d+\./.test(line)) { flush(); skipOptions = false; inOptions = false; } // numbered items are siblings
     // A numbered item that is itself an instruction: "1. Oral Communication (One of the following courses)".
     const itemNeed = /^\d+\./.test(line) && !codes.length ? needFrom(line) : null;
-    if (/^\d+\./.test(line) && !codes.length && !itemNeed) { section = line.replace(/^\d+\.\s*/, "").replace(/[:.]$/, ""); continue; }
+    // "2. BSES Foundations: Mathematics" names a section; "4. Take and pass the national RD exam. Note: ..." is just a sentence.
+    if (/^\d+\./.test(line) && !codes.length && !itemNeed) { if (line.length < 90 && !/\.\s/.test(line.replace(/^\d+\.\s*/, "")) && !/\.$/.test(line)) section = line.replace(/^\d+\.\s*/, "").replace(/[:.]$/, ""); continue; }
     if (itemNeed) { flush(); open = { title: line.replace(/^\d+\.\s*/, "").replace(/\s*\(.*$/, ""), need: itemNeed, courses: [], ranges: anyCourse(line), each: itemNeed.kind === "all" }; continue; }
     if (EVERY_TERM.test(line)) { groups.push({ title: section || "Every semester", need: { kind: "text" }, courses: [], ranges: [], missing: [], text: line.replace(ITEM, "").slice(0, 1000) }); continue; }
     if (!codes.length) { if (open) open.ranges.push(...anyCourse(line)); continue; }
@@ -646,11 +689,11 @@ export async function pdfs(): Promise<Program[]> {
       const all = seg.type === "major" && degree ? [...degree.groups.map((g) => ({ ...g, title: `${degree?.name}: ${g.title}` })), ...body.groups] : body.groups;
       // The same requirement listed twice (a summary repeated later in the PDF) counts once.
       const seen = new Set<string>();
-      const groups = all.filter((g) => {
+      const groups = all.map((g) => ({ ...g, title: g.title.length > 120 ? `${g.title.slice(0, 117).replace(/\s+\S*$/, "")}…` : g.title })).filter((g) => {
         const k = `${g.need.kind}:${"n" in g.need ? g.need.n : ""}:${[...g.courses, ...g.missing].sort().join(",")}:${g.text}`;
         return !seen.has(k) && !!seen.add(k);
       });
-      if (!groups.length) continue;
+      if (!groups.some((g) => g.need.kind !== "text")) continue; // a table-of-contents entry or a description, not the program
       const id = `${src.key}-${type.toUpperCase()}-${normName(seg.name).replace(/ /g, "-").toUpperCase()}`;
       if (out.some((p) => p.id === id)) continue;
       out.push({ id, name: seg.name, type, degree: seg.type === "degree" ? `Bachelor in ${seg.name}` : degree ? `Bachelor in ${degree.name}` : "", track: "", school: src.school, url: src.url, credits: null, checked: PDF_CHECKED.has(id), groups, notes: body.notes });
@@ -702,6 +745,34 @@ export async function bulletinCourses(): Promise<Map<string, BulletinCourse>> {
   return out;
 }
 
+// ---- Audit: patterns that usually mean the parser misread a page ----
+
+export function audit(p: Program): string[] {
+  const flags: string[] = [];
+  const cr = (c: string) => firstNum(catalog.byCode.get(c)?.[0]?.credits ?? "3") || 3;
+  const plannable = p.groups.filter((g) => g.need.kind !== "text");
+  if (!plannable.length) flags.push("no plannable requirement");
+  for (const g of p.groups) {
+    const t = g.title;
+    // Long nested titles ("Concentration or Electives: Electives Option: Laboratory Courses") are accurate; sentences aren't.
+    if ((/^[a-z(]/.test(t) || /\b(must|should|may|students|required in each|requirements include)\b/i.test(t)) && t.length > 30) flags.push(`sentence-like title: "${t.slice(0, 70)}"`);
+    if (/^[A-Z]{2,5}-[A-Z] \d{3}$/.test(t)) flags.push(`course code as title: ${t}`);
+    if (g.need.kind === "text" && /\b[A-Z]{2,5}-[A-Z] \d{3}\b/.test(g.text)) flags.push(`courses inside a written requirement: "${t.slice(0, 50)}"`);
+    if (g.need.kind === "all" && g.courses.length + g.missing.length > 12) flags.push(`"all of" ${g.courses.length + g.missing.length} courses: "${t.slice(0, 50)}"`);
+    const options = g.courses.length + g.missing.length + g.ranges.length * 5;
+    if (g.need.kind === "courses" && g.need.n > options) flags.push(`needs ${g.need.n} courses from ${options} options: "${t.slice(0, 50)}"`);
+    if (g.need.kind === "credits" && !g.ranges.length && g.need.n > [...g.courses, ...g.missing].reduce((a, c) => a + cr(c), 0)) flags.push(`needs ${g.need.n} credits from fewer: "${t.slice(0, 50)}"`);
+  }
+  const keys = p.groups.map((g) => `${g.need.kind}:${[...g.courses].sort().join(",")}`).filter((k) => !k.endsWith(":"));
+  const dup = keys.filter((k, i) => keys.indexOf(k) !== i).length;
+  if (dup) flags.push(`${dup} repeated requirement${dup === 1 ? "" : "s"}`);
+  const required = plannable.reduce((a, g) => a + (g.need.kind === "all" ? [...g.courses, ...g.missing].reduce((x, c) => x + cr(c), 0) : g.need.kind === "credits" ? g.need.n : g.need.kind === "courses" ? g.need.n * 3 : 0), 0);
+  const limit = p.type === "major" ? 110 : 40;
+  if (required > limit) flags.push(`about ${required} required credits, more than a ${p.type} usually needs`);
+  for (const n of p.notes) if (n.length < 25 || /^[a-z]/.test(n)) flags.push(`stray note: "${n.slice(0, 50)}"`);
+  return flags;
+}
+
 // ---- Write the file and report what the quiz can't match ----
 
 import programsFile from "../../shared/data/programs.json" with { type: "json" };
@@ -741,5 +812,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const um = unmatched(programsFile.majors, "major");
   const un = unmatched(programsFile.minors, "minor");
   console.log(JSON.stringify({ programs: programs.length, kb: Math.round(json.length / 1024), unmatchedMajors: um.length, unmatchedMinors: un.length }));
+  const audited = programs.map((p) => ({ p, flags: audit(p) })).filter((x) => x.flags.length);
+  console.log(JSON.stringify({ flaggedPrograms: audited.length, flags: audited.reduce((n, x) => n + x.flags.length, 0) }));
+  writeFileSync(`${CACHE}/../audit.txt`, audited.map((x) => `${x.p.id} (${x.p.name}${x.p.track ? `, ${x.p.track}` : ""})\n  ${x.flags.join("\n  ")}`).join("\n"));
   writeFileSync(`${CACHE}/../report.txt`, [`Unmatched majors (${um.length}):`, ...um, "", `Unmatched minors (${un.length}):`, ...un, "", "Flattened options and tracks:", ...log].join("\n"));
 }

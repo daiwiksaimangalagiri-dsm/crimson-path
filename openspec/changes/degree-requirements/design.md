@@ -86,5 +86,8 @@ Superseded the first pass (below) on 2026-12-02 at the lead's request. One parse
 ### Decision: PDF programs don't ship yet (first pass, superseded)
 None of the PDF programs passed the hand check (`pdf-check.md`): the shared line parser can't follow wrapped bullet lists, multi-line degree headings or Music's every-semester lessons. Rather than ship plans the lead would have to distrust, those schools keep department picks and Progress says their requirements aren't in CrimsonPath yet. A per-PDF parser is a follow-up change.
 
+### Decision: Audit every program, and prefer programs that can plan
+Requested 2026-12-02. The collector flags parse patterns that usually mean a misread (`audit.md` lists the rules and what each remaining flag is). Fixing the patterns that repeated took flagged programs from 84 to 48; the rest were checked by hand and either confirmed correct or listed for a person. Matching now skips a program with nothing to plan, because the College's pointer pages (Environmental Science) were matching ahead of the real program in another school.
+
 ### Decision: Policies are notes, not groups
 College pages list rules such as minimum grades, residency and upper-level credit totals as numbered requirements. These go into the program's `notes` and show on Progress as written, instead of becoming "Ask your advisor" items for every student (the spec's text groups stay for real requirements without a course list, such as "one concentration").

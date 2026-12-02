@@ -309,14 +309,15 @@ export async function buildRoadmap(
       add(c, "counselor", "Your counselor named this class.");
     }
     // Takes required classes from a queue, lowest level first, up to `share` credits (or the room left), within the level cap.
-    const takeRequired = (queue: { course: Course; why: string }[] | null, share: number): boolean => {
+    // `keep` credits stay free for later steps (this semester's GenEd classes).
+    const takeRequired = (queue: { course: Course; why: string }[] | null, share: number, keep = 0): boolean => {
       let took = false;
       let used = 0;
       for (let k = 0; queue && k < queue.length && used < share;) {
         const q = queue[k];
         if (!q) break;
         const cr = firstNum(q.course.credits);
-        if (level(q.course.code) > maxLevelFor(p, i, terms, 1) || cr > room() || ctx.inPlan.has(norm(q.course.code))) { k++; continue; }
+        if (level(q.course.code) > maxLevelFor(p, i, terms, 1) || cr > room() - keep || ctx.inPlan.has(norm(q.course.code))) { k++; continue; }
         queue.splice(k, 1);
         add(q.course, "suggested", q.why);
         used += cr;
@@ -325,11 +326,13 @@ export async function buildRoadmap(
       return took;
     };
     const termsLeft = terms.length - i;
+    // Room this semester's GenEd classes need (step 3), so required classes can't crowd every area out before graduation.
+    const genedRoom = Math.ceil(GENED_AREAS.filter((a) => !covered.has(a)).length / Math.max(termsLeft, 1)) * 3;
     // 2. The major: required classes, spread so all of them fit by graduation; otherwise two classes from its departments.
-    if (majorQueue) takeRequired(majorQueue, Math.ceil(queueCredits(majorQueue) / termsLeft));
-    // The minor's required classes get their share next, so a full major doesn't push the whole minor past graduation.
-    if (minorQueue) takeRequired(minorQueue, Math.ceil(queueCredits(minorQueue) / termsLeft));
+    if (majorQueue) takeRequired(majorQueue, Math.ceil(queueCredits(majorQueue) / termsLeft), genedRoom);
     else for (let n = 0; n < 2; n++) add(pickIn(majorDepts), "suggested", `Builds your ${p.major} major.`);
+    // The minor's required classes get their share next, so a full major doesn't push the whole minor past graduation.
+    if (minorQueue) takeRequired(minorQueue, Math.ceil(queueCredits(minorQueue) / termsLeft), genedRoom);
     // 3. Classes for GenEd areas not covered yet, spread over the semesters left so every area fits before graduation.
     const gapsLeft = GENED_AREAS.filter((a) => !covered.has(a)).length;
     const tried = new Set<string>(); // areas with no class that fits this semester; they're tried again next semester
@@ -496,11 +499,23 @@ export async function replyToChat(r: ChatRequest, rank: Ranker, now: Date, cat: 
       return say(plan.clubs.length ? plan.clubs.map((c) => `${c.term}: ${c.name}`).join("\n") : `No clubs in this plan yet. Try "find a club for photography".`);
     }
     if (!clubIndex) return say("Clubs are still loading. Try again in a moment.");
-    const topic = m.replace(/\b(add|find|join|suggest|recommend|want|need|a|an|the|club|clubs|organization|organizations|org|orgs|for|about|on|me|please|can you|could you|i'd like|in|to|my|plan)\b/gi, " ")
-      .replace(SEASON, " ");
-    if (!words(expand(topic)).length) return say(`What should the club be about? Try "find a club for photography".`);
     const taken = new Set(plan.clubs.map((c) => c.id));
-    const c = bestClub(clubIndex, await clubIndex.rank(expand(topic)), topic, (x) => !taken.has(x.id));
+    // A club named in full: describe it when asked about it, add it when asked to.
+    const exact = clubIndex.clubs.find((c) => clubNorm(c.name).length > 5 && clubNorm(m).includes(clubNorm(c.name)));
+    const wantsAdd = /\b(add|join|find|put|include|sign me up)\b/i.test(m) && !/^\s*(which|what|should|any)\b/i.test(m);
+    if (exact && wantsAdd && taken.has(exact.id)) return say(`${exact.name} is already in your clubs.`);
+    if (exact && !wantsAdd) return say(`${exact.name}: ${exact.summary}\n${exact.url}${taken.has(exact.id) ? "" : `\nSay "add ${exact.name}" to add it.`}`);
+    const topic = m.replace(/\b(add|find|join|suggest|recommend|want|need|a|an|the|club|clubs|organization|organizations|org|orgs|for|about|on|me|please|can you|could you|i'd like|in|to|my|plan|which|what|should|i|any|some|good|best|great|there|are|is|do|you|have|would|fit|me)\b/gi, " ")
+      .replace(SEASON, " ");
+    // No topic ("which clubs should I join?"): suggest three from the student's profile without changing the plan.
+    if (!exact && !words(expand(topic)).length) {
+      const query = [...p.interests.map((i) => INTEREST_WORDS[i] ?? ""), p.extra ?? "", p.major].join(" ");
+      const scores = await clubIndex.rank(expand(query));
+      const picks: Club[] = [];
+      for (let k = 0; k < 3; k++) { const c = bestClub(clubIndex, scores, query, (x) => !taken.has(x.id) && !picks.includes(x)); if (c) picks.push(c); }
+      return say(picks.length ? `These clubs fit you and aren't in your plan yet:\n${picks.map((c) => `${c.name}: ${c.summary}`).join("\n")}\nSay "add ${picks[0]?.name ?? ""}" to add one.` : `What should the club be about? Try "find a club for photography".`);
+    }
+    const c = exact && !taken.has(exact.id) ? exact : bestClub(clubIndex, await clubIndex.rank(expand(topic)), topic, (x) => !taken.has(x.id));
     if (!c) return say("I couldn't find a club for that. Try other words, or browse beINvolved.");
     const slots = plan.semesters.map((t) => t.term).filter((t) => !t.startsWith("Summer") && !afterGrad(t, p));
     const into = term ?? [...slots].sort((a, b) => plan.clubs.filter((x) => x.term === a).length - plan.clubs.filter((x) => x.term === b).length || ORDER(a) - ORDER(b))[0] ?? "";

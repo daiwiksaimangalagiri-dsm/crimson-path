@@ -578,10 +578,12 @@ function ClubsList({ clubs, onChange }: { clubs: ClubPick[]; onChange: (clubs: C
   if (!clubs.length) return <p className="empty-line">No clubs yet. Ask the assistant to "find a club for photography", or browse beINvolved.</p>;
   return (
     <ul className="club-list">
-      {clubs.map((c) => <ClubRow key={c.id} club={c} onJoined={(joined) => onChange(clubs.map((x) => (x.id === c.id ? { ...x, joined } : x)))} />)}
+      {[...clubs].sort((a, b) => termOrder(a.term) - termOrder(b.term)).map((c) => <ClubRow key={c.id} club={c} onJoined={(joined) => onChange(clubs.map((x) => (x.id === c.id ? { ...x, joined } : x)))} />)}
     </ul>
   );
 }
+// Semester order for sorting clubs, whatever order they were added in.
+const termOrder = (t: string) => upcomingTerms(new Date(2026, 0, 1), 40).indexOf(t);
 const clubsMeta = (clubs: ClubPick[]) => (clubs.length ? `${clubs.filter((c) => c.joined).length} of ${clubs.length} joined` : "None yet");
 const CLUBS_NOTE = "From IU's beINvolved organization list. Check the ones you join; each name opens the club's page.";
 
@@ -893,8 +895,8 @@ function ProfilePanel({ profile, onRetake, onEditTaken, onStartOver, onEditAnswe
   const rows: [string, string, string][] = [
     ["Year", profile.year, "year"], ["School", profile.school, "school"], ["Major", profile.major + (profile.minor ? `, ${profile.minor} minor` : ""), "major"],
     ["Graduating", profile.gradTerm, "gradTerm"], ["Credit brought in", profile.priorCredits, "priorCredits"], ["GenEd done", profile.genedDone.join(", ") || "None yet", "genedDone"],
-    ["Interests", profile.interests.join(", "), "interests"], ["Goal", profile.goal, "goal"], ["Load", profile.credits, "credits"], ["Summers", profile.summer.join(", "), "summer"],
-    ["Language", profile.language, "language"], ["Learns best", profile.learn.join(", "), "learn"], ["Keep to a minimum", profile.avoid.join(", ") || "Nothing in particular", "avoid"],
+    ["Interests", profile.interests.join(", "), "interests"], ["Goal", profile.goal, "goal"], ["Load", profile.credits, "credits"], ["Summers", profile.summer.join(", ") || "Not answered", "summer"],
+    ["Language", profile.language, "language"], ["Learns best", profile.learn.join(", ") || "Not answered", "learn"], ["Keep to a minimum", profile.avoid.join(", ") || "Nothing in particular", "avoid"],
     ["Hutton Honors", profile.honors, "honors"], ["Other commitments", `${profile.time} hours a week`, "time"], ["Dream job", profile.extra || "Not added", "extra"],
     ["Classes taken", `${profile.taken.length + profile.takenOther.length}`, "taken"],
   ];

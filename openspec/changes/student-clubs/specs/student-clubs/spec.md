@@ -40,7 +40,7 @@ The Semesters view SHALL show every club in the roadmap in one Clubs card below 
 - **THEN** its initials show in the logo's place
 
 ### Requirement: Chat handles clubs
-Chat SHALL add a club on a topic ("find a club for photography") to a named semester or the semester with the fewest clubs, remove a club by name, and list the plan's clubs. Questions about internships and events SHALL still point to career services.
+Chat SHALL add a club on a topic ("find a club for photography") or by its full name to a named semester or the semester with the fewest clubs, say so when the club is already in the plan, remove a club by name, list the plan's clubs, describe a club named in a question without adding it, and answer a general question ("which clubs should I join?") with three suggestions from the student's profile without changing the plan. Questions about internships and events SHALL still point to career services.
 
 #### Scenario: Add and remove
 - **WHEN** the student types "add a club for photography" and then "drop" with that club's name

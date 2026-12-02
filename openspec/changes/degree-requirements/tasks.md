@@ -45,3 +45,7 @@
 ## 10. Hide requirement lists (requested 2026-12-02)
 
 - [x] 10.1 Collapse the Major and Minor requirements sections on Progress behind Show (first removed, then kept collapsed at the lead's request); keep planning from requirements. Fix the Informatics Ethics group titled Statistics. Verify `web/roadmap.test.tsx`, `npm run e2e` and screenshots collapsed and open
+
+## 11. Review fixes (2026-12-02)
+
+- [x] 11.1 Required classes leave room for each semester's GenEd classes (they had crowded GenEd out: 4 of 7 areas for an Informatics + Business sophomore); restore the department-pick fallback to the major (it had moved under the minor). Verify the two new `shared/rules.test.ts` cases fail before and pass after

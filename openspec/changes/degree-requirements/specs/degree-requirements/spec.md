@@ -33,7 +33,7 @@ The system SHALL match each major and minor offered in the quiz to its collected
 - **THEN** the plan picks major classes by department as before, and Progress says the requirements aren't in CrimsonPath yet
 
 ### Requirement: The planner places required classes first
-For a matched major, the system SHALL fill each semester in this order: classes the counselor named, then required major classes, then required minor classes, then GenEd gaps and interest classes, up to the student's load and never past graduation. For each group it SHALL plan only as many courses or credits as the group needs, skipping groups already met by classes taken or named by the counselor. Within a group it SHALL prefer the course that best matches the student's interests, and across groups it SHALL plan lower-level courses earlier. It SHALL spread required classes so every group fits by the graduation term; when they can't all fit, it SHALL plan as many as fit and list the rest under "Ask your advisor". Groups kept as text SHALL be listed under "Ask your advisor". Honors-only courses SHALL be chosen only for Hutton Honors students.
+For a matched major, the system SHALL fill each semester in this order: classes the counselor named, then required major classes, then required minor classes, then GenEd gaps and interest classes, up to the student's load and never past graduation. For each group it SHALL plan only as many courses or credits as the group needs, skipping groups already met by classes taken or named by the counselor. Within a group it SHALL prefer the course that best matches the student's interests, and across groups it SHALL plan lower-level courses earlier. It SHALL spread required classes so every group fits by the graduation term, while leaving each semester room for the GenEd classes it needs so every GenEd area is still covered by graduation; when they can't all fit, it SHALL plan as many as fit and list the rest under "Ask your advisor". Groups kept as text SHALL be listed under "Ask your advisor". Honors-only courses SHALL be chosen only for Hutton Honors students.
 
 #### Scenario: Required classes come before electives
 - **WHEN** an Informatics student who has taken nothing builds a roadmap
@@ -46,6 +46,10 @@ For a matched major, the system SHALL fill each semester in this order: classes 
 #### Scenario: Already taken
 - **WHEN** the student has taken INFO-I 101
 - **THEN** INFO-I 101 isn't planned and its group counts as met
+
+#### Scenario: GenEd still fits
+- **WHEN** an Informatics sophomore with a Business minor and no English Composition builds a roadmap
+- **THEN** every GenEd area is covered by graduation, and required classes that no longer fit are listed under Ask your advisor
 
 #### Scenario: Too little time
 - **WHEN** a senior graduating next term still has more required credits than fit

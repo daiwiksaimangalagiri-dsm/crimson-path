@@ -119,6 +119,18 @@ describe("free planner", () => {
     expect(dropped.plan?.clubs.some((c) => c.id === photo?.id)).toBe(false);
     expect((await ask("what clubs are in my plan?")).reply).toContain(first?.name ?? "?");
     expect((await ask("where can I find an internship?")).reply).toMatch(/career services/);
+    // Asking about a club describes it without adding it; a general question suggests clubs without changing the plan.
+    const about = await ask("tell me about PhotoFocus Photography Club");
+    expect(about.plan).toBeNull();
+    expect(about.reply).toMatch(/^PhotoFocus Photography Club: .*beinvolved\.indiana\.edu/s);
+    const which = await ask("which clubs should I join?");
+    expect(which.plan).toBeNull();
+    expect(which.reply).toMatch(/Say "add /);
+    const withPhoto = await ask("add PhotoFocus Photography Club");
+    expect(withPhoto.plan?.clubs.some((c) => c.name === "PhotoFocus Photography Club")).toBe(true);
+    const twice = await ask("add PhotoFocus Photography Club", withPhoto.plan ?? plan);
+    expect(twice.plan).toBeNull();
+    expect(twice.reply).toMatch(/already in your clubs/);
   });
 
   it("keeps clubs within graduation and through the course map", async () => {
@@ -129,6 +141,25 @@ describe("free planner", () => {
     expect(short.clubs).toHaveLength(plan.clubs.length);
     const picked = planFromPicks(items(plan).slice(0, 3).map((i) => i.code), { plan, detected, mode: "notes" }, profile, now);
     expect(picked.clubs).toEqual(plan.clubs);
+  });
+
+  it("leaves room for every GenEd area when the major and minor have requirements", async () => {
+    const reqs = RequirementsSchema.parse(reqFile);
+    const p = { ...profile, taken: ["INFO-I 101"] }; // no English Composition yet
+    const { plan } = await buildRoadmap({ mode: "notes", text: NOTES, profile: p }, rank, now, catalog,
+      { major: reqs.programs.find((x) => x.id === "LUDDY-INFO"), minor: reqs.programs.find((x) => x.id === "KELLEY-BUSUGMIN") });
+    const takenAreas = p.taken.flatMap((c) => genedOf(catalog.byCode.get(c)?.[0] ?? { attributes: "" }));
+    expect(new Set([...items(plan).flatMap((i) => i.gened), ...takenAreas]).size).toBe(7);
+  });
+
+  it("adds department major classes only when the major has no collected requirements", async () => {
+    const reqs = RequirementsSchema.parse(reqFile);
+    const info = reqs.programs.find((x) => x.id === "LUDDY-INFO");
+    const noMinor = { ...profile, minor: undefined };
+    const withReqs = await buildRoadmap({ mode: "notes", text: NOTES, profile: noMinor }, rank, now, catalog, { major: info });
+    expect(items(withReqs.plan).some((i) => /^Builds your Informatics major/.test(i.reason))).toBe(false);
+    const minorOnly = await buildRoadmap({ mode: "notes", text: NOTES, profile }, rank, now, catalog, { minor: reqs.programs.find((x) => x.id === "KELLEY-BUSUGMIN") });
+    expect(items(minorOnly.plan).filter((i) => /^Builds your Informatics major/.test(i.reason)).length).toBeGreaterThanOrEqual(4);
   });
 
   it("keeps department picks for majors without collected requirements", async () => {

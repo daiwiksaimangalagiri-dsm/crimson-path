@@ -28,3 +28,16 @@
 ## 6. Finish
 
 - [x] 6.1 Document the sources and `node scripts/collect/requirements.ts` in `docs/setup.md`; update CLAUDE.md's file map. Verify `npm run check`, `npm run e2e`, `BASE_PATH=/crimson-path/ npm run build`, `openspec validate --all --strict`, and a live roadmap for Informatics and Economics in Chrome
+
+## 7. Fill the catalog from the bulletins (requested 2026-12-02)
+
+- [x] 7.1 Add 100–499 level courses that the bulletins list but IU's course API lacks to `shared/data/courses.json`: title, credits and description from the College bulletin's course details and Kelley's course lines, GenEd areas from the official GenEd list. Rerun course vectors and requirements. Verify the missing count drops, `npm run check`, and a sample of added courses against their bulletin pages
+
+## 8. Read the PDF bulletins properly (requested 2026-12-02)
+
+- [ ] 8.1 Replace the shared PDF line reader with a parser per PDF (O'Neill, Public Health, Education, Music) that follows its own headings and lists. Requirements taken every semester (Music lessons and ensembles) become advisor-check groups, since the planner holds each course once
+- [ ] 8.2 Hand-check every PDF major and five minors per PDF against the PDF; ship the ones that pass and list failures in `pdf-check.md`. Verify `npm run check` and a roadmap for one major per school
+
+## 9. Check every program (requested 2026-12-02)
+
+- [ ] 9.1 Add an audit to the collector that flags suspicious programs (no plannable group, sentence-like titles, codes in text groups, "all of" groups with many courses, needs larger than their options, required credits far above the program's total, stray notes). Fix parser patterns that repeat, and list what's left for the lead in `audit.md`. Verify the flag count before and after, and `npm run check`

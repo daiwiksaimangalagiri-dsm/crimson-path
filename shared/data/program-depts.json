@@ -25,15 +25,15 @@
  ],
  "African American & African Diaspora Studies/History": [
   "AAAD-A",
-  "AAAD-X"
+  "AFRI-A"
  ],
  "African American & African Diaspora Studies/History (IntrdscSt BA)": [
   "AAAD-A",
-  "AAAD-X"
+  "AFRI-A"
  ],
  "African American & African Diaspora Studies/Sociology": [
   "AAAD-A",
-  "AAAD-X"
+  "AFRI-A"
  ],
  "African American & African Diaspora Studies/Sociology (IntrdscSt BA)": [
   "AAAD-A",
@@ -85,7 +85,7 @@
  ],
  "Atmospheric Science": [
   "EAS-A",
-  "AST-A"
+  "EAS-E"
  ],
  "Atmospheric Science (EGE BS)": [
   "EAS-A",
@@ -117,11 +117,11 @@
  ],
  "Biology": [
   "BIOL-L",
-  "BIOL-X"
+  "BIOL-Z"
  ],
  "Biomedical Engineering": [
-  "MSCI-M",
-  "ENGR-E"
+  "ENGR-E",
+  "MSCI-M"
  ],
  "Biotechnology": [
   "BIOT-T",
@@ -221,7 +221,7 @@
  ],
  "Creation and Production": [
   "MSCH-P",
-  "MSCH-M"
+  "SOAD-M"
  ],
  "Criminology and Criminal Justice": [
   "CJUS-P",
@@ -245,11 +245,11 @@
  ],
  "Data Science": [
   "DSCI-D",
-  "CSCI-B"
+  "INFO-I"
  ],
  "Dietetics": [
   "SPH-N",
-  "BIOL-L"
+  "HUBI-B"
  ],
  "Double Bass": [
   "MUS-S",
@@ -277,7 +277,7 @@
  ],
  "Earth and Atmospheric Sciences (EGE BA)": [
   "EAS-A",
-  "EAS-X"
+  "EAS-E"
  ],
  "Earth Science": [
   "EAS-E",
@@ -293,7 +293,7 @@
  ],
  "East Asian Languages & Cultures": [
   "EALC-E",
-  "HIST-G"
+  "AAST-A"
  ],
  "Economic Consulting": [
   "BUS-G",
@@ -320,8 +320,8 @@
   "EDUC-N"
  ],
  "English": [
-  "LING-L",
-  "SLST-S"
+  "ENG-X",
+  "LING-L"
  ],
  "English/African American & African Diaspora Studies": [
   "AAAD-A",
@@ -409,15 +409,15 @@
  ],
  "Geography": [
   "GEOG-G",
-  "HON-H"
+  "GEOG-X"
  ],
  "Geography (EGE BA)": [
   "GEOG-G",
-  "BUS-T"
+  "GEOG-X"
  ],
  "Geography (EGE BS)": [
   "GEOG-G",
-  "SPH-O"
+  "GEOG-X"
  ],
  "Germanic Studies": [
   "GER-G",
@@ -428,8 +428,8 @@
   "SPH-B"
  ],
  "Global Media": [
-  "MSCH-D",
-  "MSCH-C"
+  "MSCH-C",
+  "MSCH-D"
  ],
  "Guitar": [
   "MUS-L",
@@ -448,24 +448,24 @@
   "HISP-P"
  ],
  "Historical Performance": [
-  "MUS-M",
-  "HIST-J"
+  "HIST-J",
+  "MUS-M"
  ],
  "History": [
-  "HIST-H",
-  "HIST-J"
+  "HIST-J",
+  "HIST-H"
  ],
  "History (History BA)": [
-  "HIST-H",
-  "HIST-J"
+  "HIST-J",
+  "HIST-H"
  ],
  "History/African American & African Diaspora Studies": [
   "AAAD-A",
-  "AAAD-X"
+  "AFRI-A"
  ],
  "History/African American & African Diaspora Studies (History BA)": [
   "AAAD-A",
-  "AAAD-X"
+  "AFRI-A"
  ],
  "Horn": [
   "MUS-B",
@@ -493,7 +493,7 @@
  ],
  "Informatics": [
   "INFO-I",
-  "CSCI-B"
+  "INFO-H"
  ],
  "Information Systems": [
   "BUS-S",
@@ -509,15 +509,15 @@
  ],
  "Instrumental String": [
   "MUS-F",
-  "MUS-G"
+  "MUS-S"
  ],
  "Intelligent Systems Engineering": [
   "ENGR-E",
   "CSCI-P"
  ],
  "Interdept Mathematics Major: Mathematics/Economics": [
-  "EDUC-N",
-  "ECON-E"
+  "ECON-E",
+  "EDUC-N"
  ],
  "Interior Design": [
   "SOAD-D",
@@ -532,20 +532,20 @@
   "INTL-I"
  ],
  "International Studies": [
-  "INTL-I",
-  "SGIS-S"
+  "INTL-X",
+  "INTL-I"
  ],
  "Italian": [
   "FRIT-M",
-  "CLAS-L"
+  "HISP-S"
  ],
  "Jazz": [
   "MUS-O",
   "MUS-Z"
  ],
  "Jewish Studies": [
-  "JSTU-J",
-  "JSTU-H"
+  "JSTU-X",
+  "JSTU-J"
  ],
  "Journalism": [
   "MSCH-J",
@@ -593,7 +593,7 @@
  ],
  "Marketing and Professional Sales": [
   "BUS-M",
-  "SOAD-M"
+  "MSCH-A"
  ],
  "Mathematics": [
   "MATH-M",
@@ -621,7 +621,7 @@
  ],
  "Microbiology": [
   "BIOL-M",
-  "BIOL-L"
+  "BIOT-T"
  ],
  "Middle East (RCS BA)": [
   "MELC-M",
@@ -640,12 +640,12 @@
   "MUS-Z"
  ],
  "Neuroscience": [
-  "PSY-P",
-  "PSY-Y"
+  "PSY-Y",
+  "PSY-P"
  ],
  "Nonprofit Management & Leadership": [
   "SPEA-V",
-  "BUS-Z"
+  "MIL-G"
  ],
  "Nursing": [
   "NURS-S",
@@ -701,7 +701,7 @@
  ],
  "Philosophy/Religious Studies": [
   "REL-D",
-  "REL-R"
+  "PHIL-P"
  ],
  "Physics": [
   "PHYS-P",
@@ -741,7 +741,7 @@
  ],
  "Public Management & Leadership": [
   "SPEA-V",
-  "PACE-C"
+  "MIL-G"
  ],
  "Public Policy Analysis": [
   "SPEA-V",
@@ -761,7 +761,7 @@
  ],
  "Relig Studies/African American &Afr Diaspora St (History BA)": [
   "AAAD-A",
-  "AAAD-X"
+  "REL-C"
  ],
  "Religious Studies": [
   "REL-R",
@@ -772,8 +772,8 @@
   "REL-A"
  ],
  "Religious Studies/Philosophy (History BA)": [
-  "REL-R",
-  "REL-D"
+  "REL-D",
+  "REL-R"
  ],
  "Robotics": [
   "CSCI-B",
@@ -793,11 +793,11 @@
  ],
  "Secondary Education": [
   "EDUC-H",
-  "EDUC-M"
+  "EDUC-E"
  ],
  "Secondary Education (TSAP)": [
-  "CSCI-Y",
-  "EDUC-E"
+  "EDUC-E",
+  "CSCI-Y"
  ],
  "Sexual and Reproductive Health": [
   "SPH-H",
@@ -805,7 +805,7 @@
  ],
  "Slavic East European Languages & Cultures": [
   "SLAV-T",
-  "SLAV-S"
+  "REEI-R"
  ],
  "Social Work": [
   "SWK-S",
@@ -885,7 +885,7 @@
  ],
  "Visual Arts Education": [
   "SPEA-A",
-  "EDUC-M"
+  "SOAD-A"
  ],
  "Voice": [
   "MUS-V",
@@ -893,7 +893,7 @@
  ],
  "World Languages Education": [
   "SLST-S",
-  "LING-L"
+  "ANTH-L"
  ],
  "Youth Development": [
   "EDUC-P",
@@ -901,7 +901,7 @@
  ],
  "African American and African Diaspora Studies": [
   "AAAD-A",
-  "AAAD-X"
+  "AFRI-A"
  ],
  "African Languages": [
   "AFRI-L",
@@ -909,7 +909,7 @@
  ],
  "African Studies": [
   "AFRI-L",
-  "AAAD-X"
+  "AFRI-A"
  ],
  "American Experience": [
   "AMST-A",
@@ -1001,7 +1001,7 @@
  ],
  "Czech": [
   "SLAV-C",
-  "SLAV-P"
+  "SLAV-T"
  ],
  "Data and Network Analytics": [
   "DSCI-D",
@@ -1017,7 +1017,7 @@
  ],
  "East Asian Languages and Cultures": [
   "EALC-E",
-  "HIST-G"
+  "CEUS-R"
  ],
  "East Asian Studies": [
   "EALC-E",
@@ -1069,7 +1069,7 @@
  ],
  "Fashion Studies": [
   "SOAD-F",
-  "SOAD-M"
+  "SOAD-X"
  ],
  "Film Production": [
   "MSCH-P",
@@ -1133,7 +1133,7 @@
  ],
  "Hospitality Services": [
   "SPH-T",
-  "SPH-R"
+  "BUS-X"
  ],
  "Human Sexuality": [
   "GNDR-G",
@@ -1172,8 +1172,8 @@
   "SOAD-X"
  ],
  "International and Comparative Education": [
-  "EDUC-H",
-  "OVST-R"
+  "INTL-X",
+  "OVST-S"
  ],
  "International Relations": [
   "INTL-I",
@@ -1221,11 +1221,11 @@
  ],
  "Media and Diversity": [
   "MSCH-C",
-  "MSCH-S"
+  "MSCH-F"
  ],
  "Media Management": [
-  "MSCH-C",
-  "MSCH-M"
+  "MSCH-M",
+  "MSCH-C"
  ],
  "Media Persuasion": [
   "MSCH-S",
@@ -1240,15 +1240,15 @@
   "ANTH-A"
  ],
  "Medical Humanities": [
-  "HPSC-X",
-  "MSCI-M"
+  "MSCI-M",
+  "HPSC-X"
  ],
  "Medical Sciences": [
   "MSCI-M",
   "HPSC-X"
  ],
  "Medieval Studies": [
-  "HIST-B",
+  "MEST-M",
   "HIST-J"
  ],
  "Middle Eastern Languages and Cultures": [
@@ -1273,19 +1273,19 @@
  ],
  "Native American and Indigenous Studies": [
   "AMST-A",
-  "HIST-A"
+  "ANTH-P"
  ],
  "Nonprofit Management": [
   "SPEA-V",
   "SPH-R"
  ],
  "Nordic Studies": [
-  "EURO-W",
-  "GER-X"
+  "GER-K",
+  "EURO-W"
  ],
  "Norwegian": [
-  "GER-E",
-  "SLAV-C"
+  "GER-K",
+  "GER-E"
  ],
  "Nutrition": [
   "SPH-N",
@@ -1301,7 +1301,7 @@
  ],
  "Personal Well-Being": [
   "EDUC-G",
-  "PSY-P"
+  "EDUC-P"
  ],
  "Philosophy of Mind and Cognition": [
   "PHIL-P",
@@ -1336,8 +1336,8 @@
   "HISP-X"
  ],
  "Pre-Professional Clinical Health": [
-  "SPEA-H",
-  "NURS-B"
+  "NURS-B",
+  "SPEA-H"
  ],
  "Public and Environmental Affairs": [
   "SPEA-V",
@@ -1361,11 +1361,11 @@
  ],
  "Russian": [
   "SLAV-R",
-  "SLAV-U"
+  "SLAV-N"
  ],
  "Russian and East European Studies": [
   "REEI-R",
-  "HIST-D"
+  "SLAV-R"
  ],
  "Russian and East European Studies with Language Certification": [
   "SLAV-R",
@@ -1381,11 +1381,11 @@
  ],
  "Second Language Studies": [
   "SLST-S",
-  "LING-L"
+  "ANTH-L"
  ],
  "Security Informatics": [
   "INFO-I",
-  "CSCI-P"
+  "INFO-H"
  ],
  "Slavic and East European Languages and Cultures": [
   "SLAV-T",
@@ -1396,8 +1396,8 @@
   "SLAV-S"
  ],
  "Social Science and Medicine": [
-  "HPSC-X",
-  "SPH-H"
+  "SPH-H",
+  "HPSC-X"
  ],
  "Social Welfare Advocacy": [
   "SWK-S",
@@ -1408,8 +1408,8 @@
   "LSTU-L"
  ],
  "Southeast Asian and ASEAN Studies": [
-  "EALC-E",
-  "AAST-A"
+  "AAST-A",
+  "EALC-E"
  ],
  "Sport Marketing and Management": [
   "SPH-M",
@@ -1417,7 +1417,7 @@
  ],
  "Theatre and Drama": [
   "THTR-T",
-  "CMLT-C"
+  "MSCH-F"
  ],
  "Tourism, Hospitality, and Event Management": [
   "SPH-T",
@@ -1448,7 +1448,7 @@
   "INTL-I"
  ],
  "Yiddish Studies": [
-  "JSTU-J",
+  "JSTU-H",
   "GER-X"
  ]
 }

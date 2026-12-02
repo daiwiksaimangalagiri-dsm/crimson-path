@@ -17,6 +17,7 @@ The free planner picks "major classes" by department: an Informatics student get
 - The Progress view gets a "Major requirements" section (and "Minor requirements" when there's a minor) listing each group as met, planned or open.
 - Spot-check PDF-derived programs by hand against the PDFs before they're used; programs that fail the check fall back to department picks.
 - Record every source and the collect command in `docs/setup.md`.
+- Follow-up (requested 2026-12-02): add courses the bulletins list but IU's course API lacks to the catalog, read the four PDF bulletins with a parser per school, and audit every collected program for parsing mistakes.
 
 ## Capabilities
 

@@ -3,9 +3,12 @@
 // Keeps every course from the original catalog paste; only fills gaps. Sources (public, no login):
 //   courses + credits: IU's course API behind academics.iu.edu/courses (Bloomington, undergraduate career)
 //   GenEd areas: IU Bloomington's approved GenEd course search (gened.indiana.edu/approved-courses)
+//   courses the API lacks but a 2026–27 bulletin lists as a degree option: the bulletin's own course details
+//   (run scripts/collect/requirements.ts first so its page cache exists; afterwards rerun vectors.ts and requirements.ts)
 import { readFileSync, writeFileSync } from "node:fs";
 import { z } from "zod";
 import { CourseRowSchema } from "../../shared/schemas.ts";
+import { bulletinCourses } from "./requirements.ts";
 
 const UA = { "user-agent": "CrimsonPath prototype data collector" };
 const COURSES_API = "https://exdd-academics.webapps.iu.edu/api/public/v1/endpoint/courses";
@@ -67,6 +70,15 @@ for (const [code, c] of api) {
   known.add(code);
   added++;
 }
+// Then degree options only the bulletins describe (undergraduate levels, with credits).
+let fromBulletins = 0;
+for (const [code, c] of await bulletinCourses()) {
+  const level = Number(/\d{3}$/.exec(code)?.[0] ?? 0);
+  if (known.has(code) || level < 100 || level > 499 || !/^\d/.test(c.credits)) continue;
+  rows.push([code, c.title, c.credits, "", "", c.description]);
+  known.add(code);
+  fromBulletins++;
+}
 // Column 4 (attributes) becomes the GenEd areas from the official list; anything else there is kept after them.
 const out = rows.map(([code, title, credits, offered, attributes, description]) => {
   const areas = [...(ge.get(code) ?? [])];
@@ -76,4 +88,4 @@ const out = rows.map(([code, title, credits, offered, attributes, description]) 
 
 writeFileSync("shared/data/courses.json", `${JSON.stringify(out)}\n`);
 const withGened = out.filter((r) => ge.has(r[0] ?? "")).length;
-console.log(JSON.stringify({ courses: out.length, added, withGened, genedCodes: ge.size }));
+console.log(JSON.stringify({ courses: out.length, added, fromBulletins, withGened, genedCodes: ge.size }));

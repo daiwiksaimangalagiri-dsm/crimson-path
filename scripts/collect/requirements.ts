@@ -454,6 +454,48 @@ export async function pdfs(): Promise<Program[]> {
   return out;
 }
 
+// ---- Courses the bulletins describe, for filling catalog gaps (used by scripts/collect/courses.ts) ----
+
+export type BulletinCourse = { code: string; title: string; credits: string; description: string };
+
+// College program pages carry a details box per listed course; Kelley lines read "BUS-X 201: AI Skills in Business (1.5 credits)".
+export async function bulletinCourses(): Promise<Map<string, BulletinCourse>> {
+  const out = new Map<string, BulletinCourse>();
+  const credits = (s: string) => ws(s).replace(/\s*-\s*/g, "–").replace(/\s*credits?$/i, "");
+  const pages: string[] = [];
+  for (const code of await collegeCodes()) {
+    const html = await get(`${COLLEGE}/programs/4268/${code}/`);
+    pages.push(html);
+    for (const m of html.matchAll(/href="\/programs\/4268\/([A-Za-z0-9_-]+)"/g)) if (m[1] && m[1] !== code) pages.push(await get(`${COLLEGE}/programs/4268/${m[1]}/`));
+  }
+  for (const html of pages) {
+    if (!html.includes("rvt-dialog__title")) continue;
+    for (const dlg of new JSDOM(html).window.document.querySelectorAll(".rvt-dialog")) {
+      const m = /^([A-Z]{2,5}-[A-Z] \d{3})\s+(.+)$/.exec(ws(dlg.querySelector(".rvt-dialog__title")?.textContent ?? ""));
+      if (!m?.[1] || !m[2]) continue;
+      const field = (k: string) => [...dlg.querySelectorAll("dt")].find((dt) => ws(dt.textContent ?? "") === k)?.nextElementSibling?.textContent ?? "";
+      out.set(m[1], { code: m[1], title: m[2], credits: credits(field("Credits")), description: ws(field("Description")) });
+    }
+  }
+  // Luddy course listings: "INFO-I 224 Robots in Society (3 cr.) This course examines ...".
+  for (const page of ["computer-science", "data-science", "engineering", "informatics", "information and library science"]) {
+    for (const l of htmlLines(await get(`${LUDDY.replace("/degree-programs", "/courses")}/${page}.shtml`), "#content")) {
+      const m = /^([A-Z]{2,5}-[A-Z] \d{3})\s+(.+?)\s*\((\d+(?:\s*-\s*\d+)?)\s*cr\.\)\s*(.*)$/.exec(ws(l.text));
+      if (m?.[1] && m[2] && m[3] && !out.has(m[1])) out.set(m[1], { code: m[1], title: m[2], credits: credits(m[3]), description: (m[4] ?? "").replace(/^(P|R|C):[^.]*\.\s*/, "").slice(0, 1200) });
+    }
+  }
+  const kelleyPages = [`${KELLEY}/Undergrad/Degree/Detail/2?year=${YEAR}`, `${KELLEY}/Undergrad/Degree/Detail/3?year=${YEAR}`, `${KELLEY}/Undergrad/Degree/Detail/5?year=${YEAR}`];
+  for (const index of [`${KELLEY}/Undergrad/Degree/Majors?year=${YEAR}`, `${KELLEY}/Undergrad/Plan?year=${YEAR}`]) {
+    for (const m of (await get(index)).matchAll(/href="\/Undergrad\/Plan\/Detail\?planCode=([A-Z]+)&amp;year=2026-2027"/g)) kelleyPages.push(`${KELLEY}/Undergrad/Plan/Detail?planCode=${m[1] ?? ""}&year=${YEAR}`);
+  }
+  for (const url of kelleyPages) {
+    for (const m of new JSDOM(await get(url)).window.document.body.textContent?.matchAll(/\*?([A-Z]{2,5}-[A-Z] \d{3})(?:\s*\/\s*[A-Z]?\d{3}\s*\(H\))?:\s*([^()\n]{3,120}?)\s*\((\d+(?:\.\d+)?(?:\s*-\s*\d+(?:\.\d+)?)?)\s*credits?\)/gi) ?? []) {
+      if (m[1] && m[2] && m[3] && !out.has(m[1])) out.set(m[1], { code: m[1], title: ws(m[2]), credits: credits(m[3]), description: "" });
+    }
+  }
+  return out;
+}
+
 // ---- Write the file and report what the quiz can't match ----
 
 import programsFile from "../../shared/data/programs.json" with { type: "json" };

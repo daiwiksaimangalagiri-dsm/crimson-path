@@ -68,7 +68,7 @@ describe("free planner", () => {
     const { plan } = await buildRoadmap({ mode: "interests", text: "I like design and games", profile: p }, rank, now, catalog, { major: info });
     const codes = items(plan).map((i) => i.code);
     for (const c of ["INFO-I 101", "INFO-I 201", "INFO-I 210", "INFO-I 211"]) expect(codes).toContain(c);
-    expect(codes.filter((c) => ["INFO-I 202", "INFO-I 222"].includes(c))).toHaveLength(1); // one of, not all
+    expect(codes.filter((c) => ["INFO-I 202", "INFO-I 222", "INFO-I 224"].includes(c))).toHaveLength(1); // one of, not all
     // Within a semester, required classes come before interest classes.
     for (const t of plan.semesters) {
       const kinds = t.items.filter((i) => i.origin === "suggested").map((i) => /^Required for your/.test(i.reason));

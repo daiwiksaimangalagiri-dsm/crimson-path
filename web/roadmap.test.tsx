@@ -50,7 +50,7 @@ describe("roadmap", () => {
     expect(screen.getByRole("navigation", { name: "Breadcrumb" }).textContent).toMatch(/Fall 2027$/);
     expect(screen.getByRole("tabpanel", { name: /Fall 2027/ }).textContent).toContain("INFO-I 201");
     click(/^Progress/);
-    expect(screen.getByText("INFO-H 400")).toBeTruthy(); // not in the catalog, so Ask your advisor
+    expect(within(screen.getByRole("region", { name: "Ask your advisor" })).getByText(/Join a UX club/)).toBeTruthy(); // clubs aren't classes
   });
 
   it("shows each major requirement as met, planned or open under Progress", async () => {

@@ -84,7 +84,7 @@ Not built yet (rebuild task 6.2); Print or save as PDF covers export for now. Ou
 
 | File | Source | How it's refreshed |
 |---|---|---|
-| `shared/data/courses.json` | 6,601 IU Bloomington undergrad courses: the original catalog paste (3,407) plus 3,194 from IU's public course API, with official credits and 2026–27 GenEd areas from gened.indiana.edu | `node scripts/collect/courses.ts` (keeps every original course; no login; fails loudly if sources change) |
+| `shared/data/courses.json` | 7,302 IU Bloomington undergrad courses: the original catalog paste (3,407), 3,196 from IU's public course API, and 699 degree options that only the 2026–27 bulletins describe (College course details, Luddy course listings, Kelley course lines), with official credits and 2026–27 GenEd areas from gened.indiana.edu | `node scripts/collect/courses.ts` (keeps every original course; no login; fails loudly if sources change). Order after a new bulletin year: `requirements.ts`, then `courses.ts`, then `vectors.ts`, then `requirements.ts` again |
 | `shared/data/programs.json` | IU Bloomington majors (IU's public degree API) and minors (College of Arts and Sciences bulletin, including minors from other schools) | `node scripts/collect/programs.ts` (no login; fails loudly if the sources change) |
 | `shared/data/terms.json` | Known term dates (Spring 2027 only so far) | Edit by hand from the Registrar's academic calendar |
 | `web/public/course-vectors.bin`, `shared/data/program-depts.json` | Meaning vectors for every course, and each major's and minor's two closest departments | `node scripts/collect/vectors.ts` after any change to `courses.json` (downloads the ~25MB model once; about 30 seconds) |
